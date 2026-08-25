@@ -489,7 +489,7 @@ fun HomeScreen(
                                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.EditDocument,
+                                            imageVector = Icons.Default.Description,
                                             contentDescription = null,
                                             tint = SurfaceWhite,
                                             modifier = Modifier.size(15.dp)
