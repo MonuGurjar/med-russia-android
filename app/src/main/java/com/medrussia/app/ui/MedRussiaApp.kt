@@ -381,6 +381,7 @@ fun MedRussiaApp(
                     }
                     ScreenState.PROFILE -> ProfileScreen(
                         currentUser = currentUserProfile,
+                        activeApplicationData = activeApplicationData,
                         onNavigateBack = { currentScreen = ScreenState.DASHBOARD },
                         onNavigateToVault = {
                             previousScreen = ScreenState.PROFILE
@@ -401,6 +402,7 @@ fun MedRussiaApp(
                         }
                     )
                     ScreenState.NOTIFICATIONS -> NotificationScreen(
+                        activeApplicationData = activeApplicationData,
                         onNavigateBack = { currentScreen = ScreenState.DASHBOARD },
                         onNavigateToTracker = {
                             previousScreen = ScreenState.NOTIFICATIONS
@@ -417,6 +419,9 @@ fun MedRussiaApp(
                         onNavigateToEligibility = {
                             previousScreen = ScreenState.NOTIFICATIONS
                             currentScreen = ScreenState.ELIGIBILITY
+                        },
+                        onNavigateToExplore = {
+                            currentScreen = ScreenState.DASHBOARD
                         }
                     )
                 }

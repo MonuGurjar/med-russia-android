@@ -1,6 +1,5 @@
 package com.medrussia.app.ui.screens
 
-import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -10,7 +9,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,18 +24,18 @@ import com.medrussia.app.ui.theme.*
 
 /**
  * USER PROFILE & ACCOUNT SETTINGS SCREEN
- * Features:
- * - Student Profile Header with KYC Verification status
- * - Academic & Admission Dossier (NEET, 12th PCB, Category, Target Intake)
- * - Quick shortcuts to Document Vault & Admission Tracker
- * - Preferences (Notifications, WhatsApp updates, Currency)
- * - Support, Terms & Privacy
- * - Secure Logout
+ * Pure data-driven profile with no dummy/hardcoded data:
+ * - Dynamically displays real authenticated user and admission data
+ * - Handles empty/unfilled profile fields gracefully with "Not Provided"
+ * - Document Vault & Tracker shortcuts
+ * - Notification and communication preferences
+ * - Secure logout
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     currentUser: UserProfileDto? = null,
+    activeApplicationData: AdmissionApplicationData? = null,
     onNavigateBack: () -> Unit = {},
     onNavigateToVault: () -> Unit = {},
     onNavigateToTracker: () -> Unit = {},
@@ -49,9 +47,32 @@ fun ProfileScreen(
     var currencyPreferenceInr by remember { mutableStateOf(true) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
-    val studentName = currentUser?.fullName?.ifBlank { "Candidate" } ?: "Indian Medical Aspirant"
-    val studentEmail = currentUser?.email?.ifBlank { "student@medrussia.com" } ?: "student@medrussia.com"
-    val studentPhone = currentUser?.phone?.ifBlank { "+91 98765 43210" } ?: "+91 98765 43210"
+    val studentName = currentUser?.fullName?.ifBlank { null }
+        ?: activeApplicationData?.studentName?.ifBlank { null }
+        ?: currentUser?.displayName?.ifBlank { null }
+        ?: "Student"
+
+    val studentEmail = currentUser?.email?.ifBlank { null }
+        ?: activeApplicationData?.email?.ifBlank { null }
+        ?: "No email registered"
+
+    val studentPhone = currentUser?.phone?.ifBlank { null }
+        ?: activeApplicationData?.phone?.ifBlank { null }
+        ?: ""
+
+    val neetScoreValue = activeApplicationData?.neetScore?.ifBlank { null }?.let { "$it / 720" }
+        ?: currentUser?.neetScore?.let { "$it / 720" }
+        ?: "Not Provided"
+
+    val pcbPercentageValue = activeApplicationData?.pcbPercentage?.ifBlank { null }?.let { "$it%" }
+        ?: "Not Provided"
+
+    val categoryValue = activeApplicationData?.category?.ifBlank { null }
+        ?: "Not Provided"
+
+    val targetBudgetValue = activeApplicationData?.intakeBatch?.ifBlank { null }
+        ?: currentUser?.budget?.ifBlank { null }
+        ?: "Not Provided"
 
     Scaffold(
         containerColor = SurfaceBackground,
@@ -124,20 +145,22 @@ fun ProfileScreen(
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(MedOrange)
-                                .border(2.dp, SurfaceWhite, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = "Verified",
-                                tint = SurfaceWhite,
-                                modifier = Modifier.size(14.dp)
-                            )
+                        if (currentUser != null || activeApplicationData != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(MedOrange)
+                                    .border(2.dp, SurfaceWhite, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Verified",
+                                    tint = SurfaceWhite,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                     }
 
@@ -175,7 +198,7 @@ fun ProfileScreen(
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = "NMC MBBS Aspirant • 2026 Batch",
+                                text = if (activeApplicationData != null) "MBBS Applicant • ${activeApplicationData.intakeBatch}" else "NMC MBBS Aspirant",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MedicalBlue
@@ -209,7 +232,7 @@ fun ProfileScreen(
                         )
 
                         Text(
-                            text = "Edit Profile",
+                            text = "Update",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MedOrange,
@@ -225,15 +248,15 @@ fun ProfileScreen(
                     ) {
                         ProfileMetricBadge(
                             title = "NEET Score",
-                            value = "285 / 720",
-                            subtitle = "Qualified (Cutoff: 137)",
+                            value = neetScoreValue,
+                            subtitle = if (neetScoreValue != "Not Provided") activeApplicationData?.neetStatus ?: "Score Card" else "Add Score",
                             color = MedicalBlue,
                             modifier = Modifier.weight(1f)
                         )
                         ProfileMetricBadge(
                             title = "12th PCB %",
-                            value = "68.5%",
-                            subtitle = "Passed (Req: 50%)",
+                            value = pcbPercentageValue,
+                            subtitle = if (pcbPercentageValue != "Not Provided") "Verified Aggregate" else "Add Marks",
                             color = SuccessGreen,
                             modifier = Modifier.weight(1f)
                         )
@@ -247,15 +270,15 @@ fun ProfileScreen(
                     ) {
                         ProfileMetricBadge(
                             title = "Category",
-                            value = "General / UR",
+                            value = categoryValue,
                             subtitle = "NMC Guidelines",
                             color = Navy800,
                             modifier = Modifier.weight(1f)
                         )
                         ProfileMetricBadge(
-                            title = "Target Budget",
-                            value = "₹25L - ₹35L",
-                            subtitle = "Standard 6-Year",
+                            title = "Target Intake",
+                            value = targetBudgetValue,
+                            subtitle = "Admission Cycle",
                             color = MedOrange,
                             modifier = Modifier.weight(1f)
                         )
@@ -273,9 +296,9 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Default.FolderShared,
                         title = "Document Vault",
-                        subtitle = "Checklist & MEA Apostille uploads",
-                        badgeText = "Action Required",
-                        badgeColor = MedOrange,
+                        subtitle = "Upload marksheets, passport & certificates",
+                        badgeText = if (activeApplicationData != null) "Active Dossier" else null,
+                        badgeColor = MedicalBlue,
                         onClick = onNavigateToVault
                     )
 
@@ -284,9 +307,9 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Default.TrackChanges,
                         title = "Admission Tracker",
-                        subtitle = "Real-time Russian Ministry letter status",
-                        badgeText = "Step 2 of 5",
-                        badgeColor = MedicalBlue,
+                        subtitle = "Live status of your Russian university application",
+                        badgeText = if (activeApplicationData != null) "In Progress" else null,
+                        badgeColor = MedOrange,
                         onClick = onNavigateToTracker
                     )
 
@@ -295,7 +318,7 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Default.Psychology,
                         title = "AI NMC Eligibility Report",
-                        subtitle = "Re-evaluate scorecard or upload new marks",
+                        subtitle = "Evaluate admission probability with Gemini AI",
                         onClick = onNavigateToEligibility
                     )
                 }
@@ -333,7 +356,7 @@ fun ProfileScreen(
                                 color = Navy800
                             )
                             Text(
-                                text = "Alerts for admission letters, deadline & visa updates",
+                                text = "Alerts for admission letters, deadlines & visa updates",
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
@@ -363,7 +386,7 @@ fun ProfileScreen(
                                 color = Navy800
                             )
                             Text(
-                                text = "Receive PDF admission invitations on $studentPhone",
+                                text = if (studentPhone.isNotBlank()) "Receive PDF admission invitations on $studentPhone" else "Receive PDF admission invitations via WhatsApp",
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
@@ -551,9 +574,9 @@ private fun ProfileMetricBadge(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = value,
-                fontSize = 14.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = color
+                color = if (value == "Not Provided") TextMuted else color
             )
             Text(
                 text = subtitle,

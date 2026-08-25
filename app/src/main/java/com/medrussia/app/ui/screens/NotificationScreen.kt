@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medrussia.app.ui.theme.*
+import com.medrussia.app.ui.viewmodel.ALL_40_UNIVERSITIES
 
 enum class NotificationCategory {
     ALL, ADMISSIONS, DOCUMENTS, COUNSELOR
@@ -38,93 +38,88 @@ data class InAppNotification(
     val iconTint: Color,
     val iconBg: Color,
     val actionLabel: String? = null,
-    val actionType: String? = null // "TRACKER", "VAULT", "CHAT", "ELIGIBILITY"
-)
-
-val INITIAL_NOTIFICATIONS = listOf(
-    InAppNotification(
-        id = "notif_1",
-        category = NotificationCategory.ADMISSIONS,
-        title = "Official Admission Letter Issued! 🎉",
-        description = "Bashkir State Medical University has issued your provisional admission letter. You can now download it in the tracker.",
-        timestamp = "25 mins ago",
-        isRead = false,
-        icon = Icons.Default.CheckCircle,
-        iconTint = SuccessGreen,
-        iconBg = Color(0xFFDCFCE7),
-        actionLabel = "View Live Tracker →",
-        actionType = "TRACKER"
-    ),
-    InAppNotification(
-        id = "notif_2",
-        category = NotificationCategory.COUNSELOR,
-        title = "New Reply from Dr. Amit (Senior Counselor)",
-        description = "Your visa invitation dossier has been submitted to the Russian Ministry of Science and Higher Education.",
-        timestamp = "2 hours ago",
-        isRead = false,
-        icon = Icons.Default.ChatBubble,
-        iconTint = MedicalBlue,
-        iconBg = Color(0xFFEFF6FF),
-        actionLabel = "Open Chat Thread →",
-        actionType = "CHAT"
-    ),
-    InAppNotification(
-        id = "notif_3",
-        category = NotificationCategory.DOCUMENTS,
-        title = "12th Grade Marksheet Verified ✅",
-        description = "Your 12th board marksheet was verified by the MedRussia admissions desk. 68.5% PCB conforms to NMC norms.",
-        timestamp = "Yesterday",
-        isRead = true,
-        icon = Icons.Default.VerifiedUser,
-        iconTint = Navy800,
-        iconBg = Color(0xFFF1F5F9),
-        actionLabel = "Open Document Vault →",
-        actionType = "VAULT"
-    ),
-    InAppNotification(
-        id = "notif_4",
-        category = NotificationCategory.DOCUMENTS,
-        title = "MEA Apostille Reminder ⚠️",
-        description = "Remember to submit original marksheets for MEA Apostille & Russian translation at least 30 days before departure.",
-        timestamp = "2 days ago",
-        isRead = true,
-        icon = Icons.Default.Warning,
-        iconTint = MedOrange,
-        iconBg = Color(0xFFFFF7ED),
-        actionLabel = "Apostille Guide →",
-        actionType = "VAULT"
-    ),
-    InAppNotification(
-        id = "notif_5",
-        category = NotificationCategory.ADMISSIONS,
-        title = "NMC Foreign Medical Graduate Webinar",
-        description = "Live Q&A: 'Life as an Indian Medical Student in Russia' this Saturday at 6:00 PM IST.",
-        timestamp = "3 days ago",
-        isRead = true,
-        icon = Icons.Default.Campaign,
-        iconTint = MedRed,
-        iconBg = Color(0xFFFEF2F2),
-        actionLabel = "Ask Counselor →",
-        actionType = "CHAT"
-    )
+    val actionType: String? = null // "TRACKER", "VAULT", "CHAT", "ELIGIBILITY", "EXPLORE"
 )
 
 /**
  * NOTIFICATION & IN-APP ALERTS HUB SCREEN
- * - Categorized tabs (All, Admissions, Documents, Counselor)
- * - Dynamic read/unread badges
- * - Deep linking actions into Document Vault, Tracker, Chat, and Eligibility
+ * Pure data-driven notifications derived from active user state:
+ * - Dynamically reflects real admission application milestones
+ * - Categorized filter chips
+ * - Clean empty state when no pending alerts exist
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationScreen(
+    activeApplicationData: AdmissionApplicationData? = null,
     onNavigateBack: () -> Unit = {},
     onNavigateToTracker: () -> Unit = {},
     onNavigateToVault: () -> Unit = {},
     onNavigateToChat: () -> Unit = {},
-    onNavigateToEligibility: () -> Unit = {}
+    onNavigateToEligibility: () -> Unit = {},
+    onNavigateToExplore: () -> Unit = {}
 ) {
-    var notifications by remember { mutableStateOf(INITIAL_NOTIFICATIONS) }
+    // Generate real notifications based on active student state
+    val initialList = remember(activeApplicationData) {
+        val list = mutableListOf<InAppNotification>()
+
+        if (activeApplicationData != null) {
+            val uniName = ALL_40_UNIVERSITIES.find { it.id == activeApplicationData.selectedUniversityId }?.name
+                ?: "Russian Medical University"
+
+            list.add(
+                InAppNotification(
+                    id = "notif_app_submitted",
+                    category = NotificationCategory.ADMISSIONS,
+                    title = "Application Dossier Active",
+                    description = "Your MBBS admission application for $uniName is under review with the admissions coordination desk.",
+                    timestamp = "Recent",
+                    isRead = false,
+                    icon = Icons.Default.CheckCircle,
+                    iconTint = SuccessGreen,
+                    iconBg = Color(0xFFDCFCE7),
+                    actionLabel = "View Live Tracker →",
+                    actionType = "TRACKER"
+                )
+            )
+
+            list.add(
+                InAppNotification(
+                    id = "notif_doc_vault",
+                    category = NotificationCategory.DOCUMENTS,
+                    title = "Document Vault Ready",
+                    description = "Keep your 10th/12th marksheets and passport uploaded in the Document Vault for MEA Apostille verification.",
+                    timestamp = "Recent",
+                    isRead = false,
+                    icon = Icons.Default.FolderShared,
+                    iconTint = MedicalBlue,
+                    iconBg = Color(0xFFEFF6FF),
+                    actionLabel = "Open Document Vault →",
+                    actionType = "VAULT"
+                )
+            )
+        } else {
+            list.add(
+                InAppNotification(
+                    id = "notif_welcome",
+                    category = NotificationCategory.ADMISSIONS,
+                    title = "Welcome to MedRussia",
+                    description = "Explore 40+ accredited Russian Medical Universities and calculate your 6-year MBBS budget.",
+                    timestamp = "Just now",
+                    isRead = false,
+                    icon = Icons.Default.School,
+                    iconTint = MedicalBlue,
+                    iconBg = Color(0xFFEFF6FF),
+                    actionLabel = "Explore Universities →",
+                    actionType = "EXPLORE"
+                )
+            )
+        }
+
+        list
+    }
+
+    var notifications by remember(activeApplicationData) { mutableStateOf(initialList) }
     var selectedCategory by remember { mutableStateOf(NotificationCategory.ALL) }
 
     val unreadCount = notifications.count { !it.isRead }
@@ -178,7 +173,7 @@ fun NotificationScreen(
                     }
                 },
                 actions = {
-                    if (unreadCount > 0) {
+                    if (notifications.isNotEmpty()) {
                         TextButton(
                             onClick = {
                                 notifications = notifications.map { it.copy(isRead = true) }
@@ -284,16 +279,15 @@ fun NotificationScreen(
                         NotificationCard(
                             notification = notif,
                             onItemClick = {
-                                // Mark as read
                                 notifications = notifications.map {
                                     if (it.id == notif.id) it.copy(isRead = true) else it
                                 }
-                                // Navigate according to actionType
                                 when (notif.actionType) {
                                     "TRACKER" -> onNavigateToTracker()
                                     "VAULT" -> onNavigateToVault()
                                     "CHAT" -> onNavigateToChat()
                                     "ELIGIBILITY" -> onNavigateToEligibility()
+                                    "EXPLORE" -> onNavigateToExplore()
                                 }
                             },
                             onActionClick = {
@@ -305,6 +299,7 @@ fun NotificationScreen(
                                     "VAULT" -> onNavigateToVault()
                                     "CHAT" -> onNavigateToChat()
                                     "ELIGIBILITY" -> onNavigateToEligibility()
+                                    "EXPLORE" -> onNavigateToExplore()
                                 }
                             }
                         )
