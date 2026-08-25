@@ -678,97 +678,105 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 4. AI ELIGIBILITY CHECKER BANNER (Native Compose layout with visible button & 3D art)
+                // 4. AI ELIGIBILITY CHECKER BANNER (Redesigned matching exact specification)
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 16.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF070F26)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF081028)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     onClick = onNavigateToEligibility
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        // Background gradient
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(115.dp)
+                    ) {
+                        // Background starry midnight gradient
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(105.dp)
+                                .fillMaxSize()
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(
-                                            Color(0xFF070F26),
-                                            Color(0xFF0B173B),
-                                            Color(0xFF0F1E4C)
+                                            Color(0xFF081028),
+                                            Color(0xFF0C1838),
+                                            Color(0xFF0F1E44)
                                         )
                                     )
                                 )
                         )
 
-                        // 3D Checklist & Shield Graphic on the far right
+                        // 3D Checklist & Shield Illustration on the far right
                         Image(
                             painter = painterResource(id = R.drawable.ic_eligibility_shield),
                             contentDescription = null,
                             modifier = Modifier
-                                .height(105.dp)
+                                .height(115.dp)
                                 .align(Alignment.CenterEnd)
                                 .clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)),
                             contentScale = ContentScale.FillHeight
                         )
 
-                        // Foreground Interactive Content & Real Native Button
+                        // Foreground Interactive Content & Real Action Button
                         Row(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                // "FREE AI TOOL" Badge Pill
+                                // "FREE AI TOOL" Pill
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFFFF5722)
+                                    color = Color(0xFFFF5E00)
                                 ) {
                                     Text(
                                         text = "FREE AI TOOL",
-                                        fontSize = 8.5.sp,
+                                        fontSize = 9.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = SurfaceWhite,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                                     )
                                 }
 
+                                Spacer(modifier = Modifier.height(6.dp))
+
                                 Text(
                                     text = "Check MBBS Eligibility in 60s",
-                                    fontSize = 13.5.sp,
+                                    fontSize = 14.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = SurfaceWhite
+                                    color = SurfaceWhite,
+                                    lineHeight = 18.sp
                                 )
+
+                                Spacer(modifier = Modifier.height(2.dp))
 
                                 Text(
                                     text = "Calculate NMC, NEET & Budget match score",
-                                    fontSize = 10.sp,
-                                    color = Color(0xFF93C5FD),
+                                    fontSize = 10.5.sp,
+                                    color = Color(0xFF94A3B8),
                                     fontWeight = FontWeight.Normal
                                 )
                             }
 
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
 
-                            // Visible Real Action Button
+                            // High-visibility Orange "Check Now ⚡" Action Button
                             Button(
                                 onClick = onNavigateToEligibility,
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFF5722),
+                                    containerColor = Color(0xFFFF5E00),
                                     contentColor = SurfaceWhite
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp)
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -776,7 +784,7 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = "Check Now",
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = SurfaceWhite
                                     )
@@ -784,7 +792,7 @@ fun HomeScreen(
                                         imageVector = Icons.Default.Bolt,
                                         contentDescription = null,
                                         tint = Color(0xFFFFEB3B),
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
