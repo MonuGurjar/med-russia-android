@@ -25,6 +25,8 @@ enum class ScreenState(val depth: Int) {
     AI_COUNSELOR(4),
     VAULT(4),
     ADMISSION_TRACKER(4),
+    PROFILE(4),
+    NOTIFICATIONS(4),
     UNIVERSITY_DETAIL(5),
     ADMISSION_FORM(5)
 }
@@ -78,6 +80,8 @@ fun MedRussiaApp(
             ScreenState.AI_COUNSELOR -> previousScreen
             ScreenState.VAULT -> previousScreen
             ScreenState.ADMISSION_FORM -> previousScreen
+            ScreenState.PROFILE -> ScreenState.DASHBOARD
+            ScreenState.NOTIFICATIONS -> ScreenState.DASHBOARD
             ScreenState.ADMISSION_TRACKER -> ScreenState.DASHBOARD
             ScreenState.EXPLORER -> ScreenState.DASHBOARD
             ScreenState.AUTH -> ScreenState.ONBOARDING
@@ -180,7 +184,14 @@ fun MedRussiaApp(
                             previousScreen = ScreenState.DASHBOARD
                             currentScreen = ScreenState.AI_COUNSELOR
                         },
-                        onNavigateToProfile = {},
+                        onNavigateToProfile = {
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.PROFILE
+                        },
+                        onNavigateToNotifications = {
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.NOTIFICATIONS
+                        },
                         onNavigateToApplyForm = { uniId ->
                             selectedUniversityId = uniId
                             previousScreen = ScreenState.DASHBOARD
@@ -313,6 +324,46 @@ fun MedRussiaApp(
                             }
                         )
                     }
+                    ScreenState.PROFILE -> ProfileScreen(
+                        currentUser = currentUserProfile,
+                        onNavigateBack = { currentScreen = ScreenState.DASHBOARD },
+                        onNavigateToVault = {
+                            previousScreen = ScreenState.PROFILE
+                            currentScreen = ScreenState.VAULT
+                        },
+                        onNavigateToTracker = {
+                            previousScreen = ScreenState.PROFILE
+                            currentScreen = ScreenState.ADMISSION_TRACKER
+                        },
+                        onNavigateToEligibility = {
+                            previousScreen = ScreenState.PROFILE
+                            currentScreen = ScreenState.ELIGIBILITY
+                        },
+                        onLogout = {
+                            authViewModel.logout {
+                                currentScreen = ScreenState.AUTH
+                            }
+                        }
+                    )
+                    ScreenState.NOTIFICATIONS -> NotificationScreen(
+                        onNavigateBack = { currentScreen = ScreenState.DASHBOARD },
+                        onNavigateToTracker = {
+                            previousScreen = ScreenState.NOTIFICATIONS
+                            currentScreen = ScreenState.ADMISSION_TRACKER
+                        },
+                        onNavigateToVault = {
+                            previousScreen = ScreenState.NOTIFICATIONS
+                            currentScreen = ScreenState.VAULT
+                        },
+                        onNavigateToChat = {
+                            previousScreen = ScreenState.NOTIFICATIONS
+                            currentScreen = ScreenState.AI_COUNSELOR
+                        },
+                        onNavigateToEligibility = {
+                            previousScreen = ScreenState.NOTIFICATIONS
+                            currentScreen = ScreenState.ELIGIBILITY
+                        }
+                    )
                 }
             }
         }

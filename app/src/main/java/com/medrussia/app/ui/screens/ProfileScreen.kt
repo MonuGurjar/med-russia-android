@@ -1,0 +1,638 @@
+package com.medrussia.app.ui.screens
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.medrussia.app.data.model.UserProfileDto
+import com.medrussia.app.ui.theme.*
+
+/**
+ * USER PROFILE & ACCOUNT SETTINGS SCREEN
+ * Features:
+ * - Student Profile Header with KYC Verification status
+ * - Academic & Admission Dossier (NEET, 12th PCB, Category, Target Intake)
+ * - Quick shortcuts to Document Vault & Admission Tracker
+ * - Preferences (Notifications, WhatsApp updates, Currency)
+ * - Support, Terms & Privacy
+ * - Secure Logout
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(
+    currentUser: UserProfileDto? = null,
+    onNavigateBack: () -> Unit = {},
+    onNavigateToVault: () -> Unit = {},
+    onNavigateToTracker: () -> Unit = {},
+    onNavigateToEligibility: () -> Unit = {},
+    onLogout: () -> Unit = {}
+) {
+    var notificationsEnabled by remember { mutableStateOf(true) }
+    var whatsappUpdatesEnabled by remember { mutableStateOf(true) }
+    var currencyPreferenceInr by remember { mutableStateOf(true) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
+
+    val studentName = currentUser?.fullName?.ifBlank { "Candidate" } ?: "Indian Medical Aspirant"
+    val studentEmail = currentUser?.email?.ifBlank { "student@medrussia.com" } ?: "student@medrussia.com"
+    val studentPhone = currentUser?.phone?.ifBlank { "+91 98765 43210" } ?: "+91 98765 43210"
+
+    Scaffold(
+        containerColor = SurfaceBackground,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "My Profile & Settings",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy800
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Navy800
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showLogoutDialog = true }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = "Logout",
+                            tint = MedRed
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceWhite)
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // 1. PROFILE HEADER CARD
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                border = BorderStroke(1.dp, BorderLight),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(contentAlignment = Alignment.BottomEnd) {
+                        Box(
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(CircleShape)
+                                .background(Navy800),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = studentName.take(2).uppercase(),
+                                color = SurfaceWhite,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(MedOrange)
+                                .border(2.dp, SurfaceWhite, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Verified",
+                                tint = SurfaceWhite,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = studentName,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Navy800
+                    )
+
+                    Text(
+                        text = studentEmail,
+                        fontSize = 12.sp,
+                        color = TextSecondary
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xFFEFF6FF),
+                        border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.VerifiedUser,
+                                contentDescription = null,
+                                tint = MedicalBlue,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "NMC MBBS Aspirant • 2026 Batch",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MedicalBlue
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. ACADEMIC & ADMISSION DOSSIER
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                border = BorderStroke(1.dp, BorderLight)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Academic & Eligibility Profile",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Navy800
+                        )
+
+                        Text(
+                            text = "Edit Profile",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MedOrange,
+                            modifier = Modifier.clickable { onNavigateToEligibility() }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ProfileMetricBadge(
+                            title = "NEET Score",
+                            value = "285 / 720",
+                            subtitle = "Qualified (Cutoff: 137)",
+                            color = MedicalBlue,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ProfileMetricBadge(
+                            title = "12th PCB %",
+                            value = "68.5%",
+                            subtitle = "Passed (Req: 50%)",
+                            color = SuccessGreen,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ProfileMetricBadge(
+                            title = "Category",
+                            value = "General / UR",
+                            subtitle = "NMC Guidelines",
+                            color = Navy800,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ProfileMetricBadge(
+                            title = "Target Budget",
+                            value = "₹25L - ₹35L",
+                            subtitle = "Standard 6-Year",
+                            color = MedOrange,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // 3. QUICK HUBS SHORTCUTS
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                border = BorderStroke(1.dp, BorderLight)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ProfileMenuRow(
+                        icon = Icons.Default.FolderShared,
+                        title = "Document Vault",
+                        subtitle = "Checklist & MEA Apostille uploads",
+                        badgeText = "Action Required",
+                        badgeColor = MedOrange,
+                        onClick = onNavigateToVault
+                    )
+
+                    HorizontalDivider(color = BorderLight)
+
+                    ProfileMenuRow(
+                        icon = Icons.Default.TrackChanges,
+                        title = "Admission Tracker",
+                        subtitle = "Real-time Russian Ministry letter status",
+                        badgeText = "Step 2 of 5",
+                        badgeColor = MedicalBlue,
+                        onClick = onNavigateToTracker
+                    )
+
+                    HorizontalDivider(color = BorderLight)
+
+                    ProfileMenuRow(
+                        icon = Icons.Default.Psychology,
+                        title = "AI NMC Eligibility Report",
+                        subtitle = "Re-evaluate scorecard or upload new marks",
+                        onClick = onNavigateToEligibility
+                    )
+                }
+            }
+
+            // 4. PREFERENCES & NOTIFICATIONS
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                border = BorderStroke(1.dp, BorderLight)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = "Preferences & Communication",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy800
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Push Notifications",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Navy800
+                            )
+                            Text(
+                                text = "Alerts for admission letters, deadline & visa updates",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = notificationsEnabled,
+                            onCheckedChange = { notificationsEnabled = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = SurfaceWhite,
+                                checkedTrackColor = MedOrange
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(color = BorderLight)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "WhatsApp Direct Updates",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Navy800
+                            )
+                            Text(
+                                text = "Receive PDF admission invitations on $studentPhone",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = whatsappUpdatesEnabled,
+                            onCheckedChange = { whatsappUpdatesEnabled = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = SurfaceWhite,
+                                checkedTrackColor = SuccessGreen
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(color = BorderLight)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Default Currency Display",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Navy800
+                            )
+                            Text(
+                                text = if (currencyPreferenceInr) "Display in Indian Rupee (₹ INR)" else "Display in Russian Ruble (₽ RUB)",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                        }
+                        FilterChip(
+                            selected = currencyPreferenceInr,
+                            onClick = { currencyPreferenceInr = !currencyPreferenceInr },
+                            label = { Text(if (currencyPreferenceInr) "₹ INR" else "₽ RUB", fontWeight = FontWeight.Bold) }
+                        )
+                    }
+                }
+            }
+
+            // 5. HELP & LEGAL
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                border = BorderStroke(1.dp, BorderLight)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ProfileMenuRow(
+                        icon = Icons.Default.HeadsetMic,
+                        title = "24/7 Admissions Helpline",
+                        subtitle = "Speak directly to Senior Counselor desk",
+                        onClick = {}
+                    )
+
+                    HorizontalDivider(color = BorderLight)
+
+                    ProfileMenuRow(
+                        icon = Icons.Default.Description,
+                        title = "Terms & NMC Compliance Policy",
+                        subtitle = "Official foreign medical graduate regulations",
+                        onClick = {}
+                    )
+
+                    HorizontalDivider(color = BorderLight)
+
+                    ProfileMenuRow(
+                        icon = Icons.Default.Info,
+                        title = "About MedRussia",
+                        subtitle = "Official representative of 40 Russian Medical Universities",
+                        onClick = {}
+                    )
+                }
+            }
+
+            // 6. LOGOUT BUTTON
+            Button(
+                onClick = { showLogoutDialog = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFEF2F2),
+                    contentColor = MedRed
+                ),
+                border = BorderStroke(1.dp, Color(0xFFFECACA))
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Logout,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Sign Out of MedRussia",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // APP VERSION FOOTER
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "MedRussia Android • Version 1.2.0 (Build 2026)",
+                    fontSize = 11.sp,
+                    color = TextMuted
+                )
+                Text(
+                    text = "Official Russian Ministry Admission System",
+                    fontSize = 10.sp,
+                    color = TextMuted
+                )
+            }
+        }
+    }
+
+    // LOGOUT CONFIRMATION MODAL DIALOG
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = {
+                Text(
+                    text = "Sign Out?",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Navy800
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to sign out? Your document vault and admission progress are securely saved to your account.",
+                    fontSize = 13.sp,
+                    color = TextSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutDialog = false
+                        onLogout()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MedRed)
+                ) {
+                    Text("Sign Out", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text("Cancel", color = TextSecondary)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ProfileMetricBadge(
+    title: String,
+    value: String,
+    subtitle: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = color.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.2f)),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(
+                text = title,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextSecondary
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = value,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = color
+            )
+            Text(
+                text = subtitle,
+                fontSize = 9.sp,
+                color = TextMuted
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileMenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    badgeText: String? = null,
+    badgeColor: Color = MedOrange,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFFF1F5F9)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Navy800,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = Navy800
+            )
+            Text(
+                text = subtitle,
+                fontSize = 10.5.sp,
+                color = TextSecondary
+            )
+        }
+
+        if (badgeText != null) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = badgeColor.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.3f))
+            ) {
+                Text(
+                    text = badgeText,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = badgeColor,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = null,
+            tint = TextMuted,
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}

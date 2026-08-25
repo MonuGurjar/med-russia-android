@@ -120,6 +120,7 @@ fun HomeScreen(
     onNavigateToVault: () -> Unit = {},
     onNavigateToChat: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
     onNavigateToApplyForm: (String) -> Unit = {},
     onNavigateToTracker: () -> Unit = {},
     onLogout: () -> Unit = {}
@@ -175,10 +176,7 @@ fun HomeScreen(
                                 1 -> onNavigateToUniversities()
                                 2 -> onNavigateToCalculator()
                                 3 -> onNavigateToChat()
-                                4 -> {
-                                    showProfileSheet = true
-                                    onNavigateToProfile()
-                                }
+                                4 -> onNavigateToProfile()
                             }
                         },
                         icon = {
@@ -236,11 +234,11 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // User Info (Clickable for Profile Sheet)
+                            // User Info (Clickable for Profile Screen)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.clickable { showProfileSheet = true }
+                                modifier = Modifier.clickable { onNavigateToProfile() }
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -251,22 +249,22 @@ fun HomeScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = currentUser?.initials ?: "MD",
+                                        text = currentUser?.fullName?.take(2)?.uppercase() ?: "MR",
                                         color = SurfaceWhite,
-                                        fontSize = 16.sp,
+                                        fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
 
                                 Column {
                                     Text(
-                                        text = "Hello, ${currentUser?.name?.ifBlank { null } ?: "Future Doctor"} 👋",
+                                        text = "Hello, ${currentUser?.fullName?.split(" ")?.firstOrNull() ?: "Future Doctor"} 👋",
                                         color = SurfaceWhite,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "MBBS Aspirant • Intake 2026",
+                                        text = "Explore Top Russian Medical Universities",
                                         color = Color(0xFF93C5FD),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium
@@ -305,7 +303,8 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.12f)),
+                                        .background(Color.White.copy(alpha = 0.12f))
+                                        .clickable { onNavigateToNotifications() },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -313,6 +312,15 @@ fun HomeScreen(
                                         contentDescription = "Notifications",
                                         tint = SurfaceWhite,
                                         modifier = Modifier.size(18.dp)
+                                    )
+                                    // Orange badge dot
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = (-4).dp, y = 4.dp)
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(MedOrange)
                                     )
                                 }
                             }
