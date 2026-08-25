@@ -118,7 +118,8 @@ fun HomeScreen(
     onNavigateToCalculator: () -> Unit = {},
     onNavigateToEligibility: () -> Unit = {},
     onNavigateToVault: () -> Unit = {},
-    onNavigateToChat: () -> Unit = {},
+    onNavigateToAiCounselor: () -> Unit = {},
+    onNavigateToHumanCounselor: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToApplyForm: (String) -> Unit = {},
@@ -146,7 +147,7 @@ fun HomeScreen(
         QuickActionItem("Universities", "38+ Recognized", Icons.Default.School, MedicalBlue, MedicalBlueLight),
         QuickActionItem("Calculator", "6-Yr Budget", Icons.Default.Calculate, MedRed, MedRedLight),
         QuickActionItem("Doc Vault", "Checklist & KYC", Icons.Default.FolderShared, Color(0xFF0D9488), Color(0xFFF0FDFA)),
-        QuickActionItem("Counselor Hub", "AI + Counselor", Icons.Default.ChatBubble, Color(0xFF7C3AED), Color(0xFFF5F3FF))
+        QuickActionItem("AI Counselor", "24/7 Gemini AI", Icons.Default.Psychology, Color(0xFF7C3AED), Color(0xFFF5F3FF))
     )
 
     Scaffold(
@@ -162,7 +163,7 @@ fun HomeScreen(
                     Triple("Home", Icons.Default.Home, 0),
                     Triple("Explore", Icons.Default.School, 1),
                     Triple("Calculator", Icons.Default.Calculate, 2),
-                    Triple("Messages", Icons.Default.Chat, 3),
+                    Triple("Counselor", Icons.Default.SupportAgent, 3),
                     Triple("Profile", Icons.Default.Person, 4)
                 )
 
@@ -175,7 +176,7 @@ fun HomeScreen(
                             when (index) {
                                 1 -> onNavigateToUniversities()
                                 2 -> onNavigateToCalculator()
-                                3 -> onNavigateToChat()
+                                3 -> onNavigateToHumanCounselor()
                                 4 -> onNavigateToProfile()
                             }
                         },
@@ -279,7 +280,7 @@ fun HomeScreen(
                                         .size(38.dp)
                                         .clip(CircleShape)
                                         .background(Color.White.copy(alpha = 0.12f))
-                                        .clickable { onNavigateToChat() },
+                                        .clickable { onNavigateToAiCounselor() },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -668,7 +669,7 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f),
                                 onClick = {
                                     if (item.title == "Doc Vault") onNavigateToVault()
-                                    else onNavigateToChat()
+                                    else onNavigateToAiCounselor()
                                 }
                             )
                         }
@@ -967,15 +968,28 @@ fun HomeScreen(
                 )
 
                 ProfileMenuItem(
-                    icon = Icons.Default.ChatBubble,
+                    icon = Icons.Default.Psychology,
                     iconBg = Color(0xFFF5F3FF),
                     iconTint = Color(0xFF7C3AED),
-                    title = "Counselor & Support",
-                    subtitle = "Chat with Live Counselor & AI Advisor",
+                    title = "Ask AI Counselor",
+                    subtitle = "24/7 AI Medical Education Advisor",
                     onClick = {
                         showProfileSheet = false
                         selectedTab = 0
-                        onNavigateToChat()
+                        onNavigateToAiCounselor()
+                    }
+                )
+
+                ProfileMenuItem(
+                    icon = Icons.Default.SupportAgent,
+                    iconBg = Color(0xFFDCFCE7),
+                    iconTint = SuccessGreen,
+                    title = "Senior Human Counselor",
+                    subtitle = "Chat & Hotline with Official Admission Desk",
+                    onClick = {
+                        showProfileSheet = false
+                        selectedTab = 3
+                        onNavigateToHumanCounselor()
                     }
                 )
 

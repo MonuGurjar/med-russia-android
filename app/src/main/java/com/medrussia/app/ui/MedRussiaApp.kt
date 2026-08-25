@@ -23,6 +23,7 @@ enum class ScreenState(val depth: Int) {
     CALCULATOR(4),
     ELIGIBILITY(4),
     AI_COUNSELOR(4),
+    HUMAN_COUNSELOR(4),
     VAULT(4),
     ADMISSION_TRACKER(4),
     PROFILE(4),
@@ -132,6 +133,7 @@ fun MedRussiaApp(
             ScreenState.CALCULATOR -> previousScreen
             ScreenState.ELIGIBILITY -> previousScreen
             ScreenState.AI_COUNSELOR -> previousScreen
+            ScreenState.HUMAN_COUNSELOR -> previousScreen
             ScreenState.VAULT -> previousScreen
             ScreenState.ADMISSION_FORM -> previousScreen
             ScreenState.PROFILE -> ScreenState.DASHBOARD
@@ -234,9 +236,13 @@ fun MedRussiaApp(
                             previousScreen = ScreenState.DASHBOARD
                             currentScreen = ScreenState.VAULT
                         },
-                        onNavigateToChat = {
+                        onNavigateToAiCounselor = {
                             previousScreen = ScreenState.DASHBOARD
                             currentScreen = ScreenState.AI_COUNSELOR
+                        },
+                        onNavigateToHumanCounselor = {
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.HUMAN_COUNSELOR
                         },
                         onNavigateToProfile = {
                             previousScreen = ScreenState.DASHBOARD
@@ -334,7 +340,17 @@ fun MedRussiaApp(
                             currentScreen = ScreenState.ELIGIBILITY
                         },
                         onCallHumanCounselor = {
-                            // Direct call desk
+                            previousScreen = ScreenState.AI_COUNSELOR
+                            currentScreen = ScreenState.HUMAN_COUNSELOR
+                        }
+                    )
+                    ScreenState.HUMAN_COUNSELOR -> HumanCounselorScreen(
+                        currentUser = currentUserProfile,
+                        activeApplicationData = activeApplicationData,
+                        onNavigateBack = { currentScreen = previousScreen },
+                        onNavigateToAiCounselor = {
+                            previousScreen = ScreenState.HUMAN_COUNSELOR
+                            currentScreen = ScreenState.AI_COUNSELOR
                         }
                     )
                     ScreenState.VAULT -> DocVaultScreen(
@@ -375,7 +391,7 @@ fun MedRussiaApp(
                             },
                             onContactCounselor = {
                                 previousScreen = ScreenState.ADMISSION_TRACKER
-                                currentScreen = ScreenState.AI_COUNSELOR
+                                currentScreen = ScreenState.HUMAN_COUNSELOR
                             }
                         )
                     }
@@ -414,7 +430,7 @@ fun MedRussiaApp(
                         },
                         onNavigateToChat = {
                             previousScreen = ScreenState.NOTIFICATIONS
-                            currentScreen = ScreenState.AI_COUNSELOR
+                            currentScreen = ScreenState.HUMAN_COUNSELOR
                         },
                         onNavigateToEligibility = {
                             previousScreen = ScreenState.NOTIFICATIONS
