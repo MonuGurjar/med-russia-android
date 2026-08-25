@@ -678,22 +678,118 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 4. AI ELIGIBILITY CHECKER BANNER (Exact specification from media)
-                Box(
+                // 4. AI ELIGIBILITY CHECKER BANNER (Native Compose layout with visible button & 3D art)
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onNavigateToEligibility() }
+                        .padding(horizontal = 20.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF070F26)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    onClick = onNavigateToEligibility
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.banner_eligibility),
-                        contentDescription = "Check MBBS Eligibility in 60s - FREE AI TOOL",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(383f / 100f),
-                        contentScale = ContentScale.FillWidth
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        // Background gradient
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(105.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF070F26),
+                                            Color(0xFF0B173B),
+                                            Color(0xFF0F1E4C)
+                                        )
+                                    )
+                                )
+                        )
+
+                        // 3D Checklist & Shield Graphic on the far right
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_eligibility_shield),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .height(105.dp)
+                                .align(Alignment.CenterEnd)
+                                .clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)),
+                            contentScale = ContentScale.FillHeight
+                        )
+
+                        // Foreground Interactive Content & Real Native Button
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                // "FREE AI TOOL" Badge Pill
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFFF5722)
+                                ) {
+                                    Text(
+                                        text = "FREE AI TOOL",
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = SurfaceWhite,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                    )
+                                }
+
+                                Text(
+                                    text = "Check MBBS Eligibility in 60s",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SurfaceWhite
+                                )
+
+                                Text(
+                                    text = "Calculate NMC, NEET & Budget match score",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF93C5FD),
+                                    fontWeight = FontWeight.Normal
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(6.dp))
+
+                            // Visible Real Action Button
+                            Button(
+                                onClick = onNavigateToEligibility,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFFF5722),
+                                    contentColor = SurfaceWhite
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = "Check Now",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SurfaceWhite
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.Bolt,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFFEB3B),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
