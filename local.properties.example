@@ -1,0 +1,7 @@
+## MedRussia Android Configuration Template
+## Copy this file to local.properties and fill in your keys:
+sdk.dir=/path/to/Android/Sdk
+
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=your-supabase-anon-key
+GEMINI_API_KEY=your-gemini-api-key

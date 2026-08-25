@@ -1,0 +1,320 @@
+package com.medrussia.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import com.medrussia.app.ui.screens.*
+import com.medrussia.app.ui.theme.MedRussiaTheme
+import com.medrussia.app.ui.viewmodel.ALL_40_UNIVERSITIES
+import com.medrussia.app.ui.viewmodel.AuthViewModel
+
+enum class ScreenState(val depth: Int) {
+    SPLASH(0),
+    ONBOARDING(1),
+    AUTH(2),
+    DASHBOARD(3),
+    EXPLORER(4),
+    COMPARE(4),
+    CALCULATOR(4),
+    ELIGIBILITY(4),
+    AI_COUNSELOR(4),
+    VAULT(4),
+    ADMISSION_TRACKER(4),
+    UNIVERSITY_DETAIL(5),
+    ADMISSION_FORM(5)
+}
+
+/**
+ * Master Navigation Host for MedRussia Architecture (16-Screen System)
+ * Fully connected to Supabase for live user sessions, document vault, and admission pipeline.
+ */
+@Composable
+fun MedRussiaApp(
+    authViewModel: AuthViewModel = remember { AuthViewModel() }
+) {
+    val currentUserProfile by authViewModel.currentUserProfile.collectAsState()
+
+    var currentScreen by remember { mutableStateOf(ScreenState.SPLASH) }
+    var selectedUniversityId by remember { mutableStateOf("bashkir") }
+    var compareUniversityIds by remember { mutableStateOf(listOf("bashkir", "kazan")) }
+    var previousScreen by remember { mutableStateOf(ScreenState.DASHBOARD) }
+
+    // User Application State
+    var hasActiveApplication by remember { mutableStateOf(false) }
+    var activeApplicationData by remember { mutableStateOf<AdmissionApplicationData?>(null) }
+
+    val currentUserId = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.id
+    LaunchedEffect(currentUserId) {
+        if (currentUserId != null) {
+            val appResult = com.medrussia.app.data.repository.ApplicationRepository().getStudentApplication(currentUserId)
+            val app = appResult.getOrNull()
+            if (app != null) {
+                hasActiveApplication = true
+                activeApplicationData = AdmissionApplicationData(
+                    studentName = app.studentName,
+                    email = app.email,
+                    phone = app.phone,
+                    selectedUniversityId = app.selectedUniversityId,
+                    intakeBatch = app.intakeBatch,
+                    hostelSharing = app.hostelSharing,
+                    indianMessOptIn = app.indianMess
+                )
+            }
+        }
+    }
+
+    // Intercept Android System Back Gestures / Hardware Back Button
+    BackHandler(enabled = currentScreen != ScreenState.DASHBOARD && currentScreen != ScreenState.SPLASH) {
+        currentScreen = when (currentScreen) {
+            ScreenState.UNIVERSITY_DETAIL -> previousScreen
+            ScreenState.COMPARE -> previousScreen
+            ScreenState.CALCULATOR -> previousScreen
+            ScreenState.ELIGIBILITY -> previousScreen
+            ScreenState.AI_COUNSELOR -> previousScreen
+            ScreenState.VAULT -> previousScreen
+            ScreenState.ADMISSION_FORM -> previousScreen
+            ScreenState.ADMISSION_TRACKER -> ScreenState.DASHBOARD
+            ScreenState.EXPLORER -> ScreenState.DASHBOARD
+            ScreenState.AUTH -> ScreenState.ONBOARDING
+            ScreenState.ONBOARDING -> ScreenState.SPLASH
+            else -> ScreenState.DASHBOARD
+        }
+    }
+
+    MedRussiaTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            AnimatedContent(
+                targetState = currentScreen,
+                transitionSpec = {
+                    val isForward = targetState.depth > initialState.depth
+                    val isBackward = targetState.depth < initialState.depth
+
+                    when {
+                        // Splash to Onboarding / Dashboard: Clean cinematic crossfade
+                        initialState == ScreenState.SPLASH -> {
+                            fadeIn(animationSpec = tween(400, easing = FastOutSlowInEasing)) togetherWith
+                                    fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
+                        }
+                        // Hierarchical Push (Forward navigation into sub-screens)
+                        isForward -> {
+                            (slideInHorizontally(
+                                initialOffsetX = { fullWidth -> (fullWidth * 0.9f).toInt() },
+                                animationSpec = tween(320, easing = FastOutSlowInEasing)
+                            ) + fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing))) togetherWith
+                            (slideOutHorizontally(
+                                targetOffsetX = { fullWidth -> -(fullWidth * 0.25f).toInt() },
+                                animationSpec = tween(320, easing = FastOutSlowInEasing)
+                            ) + fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing)))
+                        }
+                        // Hierarchical Pop (Backward navigation back to parent/dashboard)
+                        isBackward -> {
+                            (slideInHorizontally(
+                                initialOffsetX = { fullWidth -> -(fullWidth * 0.25f).toInt() },
+                                animationSpec = tween(300, easing = FastOutSlowInEasing)
+                            ) + fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing))) togetherWith
+                            (slideOutHorizontally(
+                                targetOffsetX = { fullWidth -> (fullWidth * 0.9f).toInt() },
+                                animationSpec = tween(300, easing = FastOutSlowInEasing)
+                            ) + fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)))
+                        }
+                        // Peer Screens (e.g. Explorer <-> Compare): Smooth lateral glide
+                        else -> {
+                            (slideInHorizontally(
+                                initialOffsetX = { fullWidth -> (fullWidth * 0.3f).toInt() },
+                                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                            ) + fadeIn(animationSpec = tween(260, easing = FastOutSlowInEasing))) togetherWith
+                            (slideOutHorizontally(
+                                targetOffsetX = { fullWidth -> -(fullWidth * 0.3f).toInt() },
+                                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                            ) + fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)))
+                        }
+                    }
+                },
+                label = "ScreenTransition"
+            ) { screen ->
+                when (screen) {
+                    ScreenState.SPLASH -> SplashScreen(
+                        onSplashFinished = {
+                            currentScreen = if (currentUserProfile != null) {
+                                ScreenState.DASHBOARD
+                            } else {
+                                ScreenState.ONBOARDING
+                            }
+                        }
+                    )
+                    ScreenState.ONBOARDING -> OnboardingScreen(
+                        onFinished = { currentScreen = ScreenState.AUTH }
+                    )
+                    ScreenState.AUTH -> AuthScreen(
+                        viewModel = authViewModel,
+                        onAuthSuccess = { currentScreen = ScreenState.DASHBOARD }
+                    )
+                    ScreenState.DASHBOARD -> HomeScreen(
+                        currentUser = currentUserProfile,
+                        hasActiveApplication = hasActiveApplication,
+                        activeApplicationData = activeApplicationData,
+                        onNavigateToUniversities = { currentScreen = ScreenState.EXPLORER },
+                        onUniversityClick = { uniId ->
+                            selectedUniversityId = uniId
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.UNIVERSITY_DETAIL
+                        },
+                        onNavigateToCalculator = {
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.CALCULATOR
+                        },
+                        onNavigateToEligibility = {
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.ELIGIBILITY
+                        },
+                        onNavigateToVault = {
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.VAULT
+                        },
+                        onNavigateToChat = {
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.AI_COUNSELOR
+                        },
+                        onNavigateToProfile = {},
+                        onNavigateToApplyForm = { uniId ->
+                            selectedUniversityId = uniId
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.ADMISSION_FORM
+                        },
+                        onNavigateToTracker = {
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.ADMISSION_TRACKER
+                        },
+                        onLogout = {
+                            authViewModel.logout {
+                                currentScreen = ScreenState.AUTH
+                            }
+                        }
+                    )
+                    ScreenState.EXPLORER -> UniversityListScreen(
+                        onNavigateBack = { currentScreen = ScreenState.DASHBOARD },
+                        onUniversityClick = { uniId ->
+                            selectedUniversityId = uniId
+                            previousScreen = ScreenState.EXPLORER
+                            currentScreen = ScreenState.UNIVERSITY_DETAIL
+                        },
+                        onCompareClick = { ids ->
+                            compareUniversityIds = if (ids.isNotEmpty()) ids else listOf("bashkir", "kazan")
+                            previousScreen = ScreenState.EXPLORER
+                            currentScreen = ScreenState.COMPARE
+                        }
+                    )
+                    ScreenState.UNIVERSITY_DETAIL -> UniversityDetailScreen(
+                        universityId = selectedUniversityId,
+                        onNavigateBack = { currentScreen = previousScreen },
+                        onNavigateToCalculator = {
+                            previousScreen = ScreenState.UNIVERSITY_DETAIL
+                            currentScreen = ScreenState.CALCULATOR
+                        },
+                        onApplyClick = { uni ->
+                            selectedUniversityId = uni.id
+                            previousScreen = ScreenState.UNIVERSITY_DETAIL
+                            currentScreen = ScreenState.ADMISSION_FORM
+                        }
+                    )
+                    ScreenState.COMPARE -> UniversityCompareScreen(
+                        initialSelectedIds = compareUniversityIds,
+                        onNavigateBack = { currentScreen = previousScreen },
+                        onApplyUniversity = { uni ->
+                            selectedUniversityId = uni.id
+                            previousScreen = ScreenState.COMPARE
+                            currentScreen = ScreenState.ADMISSION_FORM
+                        }
+                    )
+                    ScreenState.CALCULATOR -> BudgetCalculatorScreen(
+                        initialUniversityId = selectedUniversityId,
+                        onNavigateBack = { currentScreen = previousScreen },
+                        onApplyWithBudget = { uni, _ ->
+                            selectedUniversityId = uni.id
+                            previousScreen = ScreenState.CALCULATOR
+                            currentScreen = ScreenState.ADMISSION_FORM
+                        }
+                    )
+                    ScreenState.ELIGIBILITY -> EligibilityCheckerScreen(
+                        onNavigateBack = { currentScreen = previousScreen },
+                        onUniversitySelected = { uniId ->
+                            selectedUniversityId = uniId
+                            previousScreen = ScreenState.ELIGIBILITY
+                            currentScreen = ScreenState.UNIVERSITY_DETAIL
+                        },
+                        onApplyDirect = { uni ->
+                            selectedUniversityId = uni.id
+                            previousScreen = ScreenState.ELIGIBILITY
+                            currentScreen = ScreenState.ADMISSION_FORM
+                        }
+                    )
+                    ScreenState.AI_COUNSELOR -> AiCounselorChatScreen(
+                        onNavigateBack = { currentScreen = previousScreen },
+                        onNavigateToUniversityDetail = { uniId ->
+                            selectedUniversityId = uniId
+                            previousScreen = ScreenState.AI_COUNSELOR
+                            currentScreen = ScreenState.UNIVERSITY_DETAIL
+                        },
+                        onNavigateToCalculator = {
+                            previousScreen = ScreenState.AI_COUNSELOR
+                            currentScreen = ScreenState.CALCULATOR
+                        },
+                        onNavigateToEligibility = {
+                            previousScreen = ScreenState.AI_COUNSELOR
+                            currentScreen = ScreenState.ELIGIBILITY
+                        },
+                        onCallHumanCounselor = {
+                            // Direct call desk
+                        }
+                    )
+                    ScreenState.VAULT -> DocVaultScreen(
+                        onNavigateBack = { currentScreen = previousScreen },
+                        onNavigateToTracker = {
+                            previousScreen = ScreenState.VAULT
+                            currentScreen = ScreenState.ADMISSION_TRACKER
+                        }
+                    )
+                    ScreenState.ADMISSION_FORM -> AdmissionFormScreen(
+                        initialUniversityId = selectedUniversityId,
+                        onNavigateBack = { currentScreen = previousScreen },
+                        onSubmitSuccess = { data ->
+                            hasActiveApplication = true
+                            activeApplicationData = data
+                            selectedUniversityId = data.selectedUniversityId
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.ADMISSION_TRACKER
+                        }
+                    )
+                    ScreenState.ADMISSION_TRACKER -> {
+                        val uniName = activeApplicationData?.let { app ->
+                            ALL_40_UNIVERSITIES.find { it.id == app.selectedUniversityId }?.name
+                        } ?: ALL_40_UNIVERSITIES.find { it.id == selectedUniversityId }?.name ?: "Bashkir State Medical University"
+
+                        AdmissionTrackerScreen(
+                            activeApplicationData = activeApplicationData,
+                            universityName = uniName,
+                            onNavigateBack = { currentScreen = ScreenState.DASHBOARD },
+                            onNavigateToVault = {
+                                previousScreen = ScreenState.ADMISSION_TRACKER
+                                currentScreen = ScreenState.VAULT
+                            },
+                            onNavigateToApply = {
+                                previousScreen = ScreenState.ADMISSION_TRACKER
+                                currentScreen = ScreenState.ADMISSION_FORM
+                            },
+                            onContactCounselor = {
+                                previousScreen = ScreenState.ADMISSION_TRACKER
+                                currentScreen = ScreenState.AI_COUNSELOR
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
