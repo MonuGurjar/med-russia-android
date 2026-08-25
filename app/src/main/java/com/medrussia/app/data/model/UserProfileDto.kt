@@ -17,6 +17,7 @@ data class UserProfileDto(
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null
 ) {
+    val fullName: String get() = name
     val displayName: String get() = name.ifBlank { email.substringBefore("@") }
     val initials: String
         get() = name.split(" ")
