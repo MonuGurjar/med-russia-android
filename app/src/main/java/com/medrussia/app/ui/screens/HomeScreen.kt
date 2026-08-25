@@ -385,7 +385,7 @@ fun HomeScreen(
                                 // Right-side university building architectural illustration/image with soft gradient blend
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth(0.52f)
+                                        .fillMaxWidth(0.55f)
                                         .height(185.dp)
                                         .align(Alignment.CenterEnd)
                                 ) {
@@ -405,8 +405,8 @@ fun HomeScreen(
                                                 Brush.horizontalGradient(
                                                     colors = listOf(
                                                         SurfaceWhite,
-                                                        SurfaceWhite.copy(alpha = 0.85f),
-                                                        SurfaceWhite.copy(alpha = 0.2f),
+                                                        SurfaceWhite.copy(alpha = 0.9f),
+                                                        SurfaceWhite.copy(alpha = 0.3f),
                                                         Color.Transparent
                                                     )
                                                 )
@@ -414,12 +414,13 @@ fun HomeScreen(
                                     )
                                 }
 
-                                // Content on Left
+                                // Full width card content
                                 Column(
                                     modifier = Modifier
-                                        .fillMaxWidth(0.72f)
+                                        .fillMaxWidth()
                                         .padding(16.dp)
                                 ) {
+                                    // Top Row: Badge on Left, 40+ Universities on Right
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -431,7 +432,7 @@ fun HomeScreen(
                                             border = BorderStroke(1.dp, Color(0xFFFFEDD5))
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.5.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
@@ -452,55 +453,58 @@ fun HomeScreen(
 
                                         Text(
                                             text = "40+ Russian Universities",
-                                            fontSize = 9.sp,
+                                            fontSize = 9.5.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = TextMuted
+                                            color = TextSecondary
                                         )
                                     }
 
                                     Spacer(modifier = Modifier.height(10.dp))
 
-                                    Text(
-                                        text = "Start Your MBBS\nAdmission Application",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Navy800,
-                                        lineHeight = 19.sp
-                                    )
-
-                                    Spacer(modifier = Modifier.height(4.dp))
-
-                                    Text(
-                                        text = "Direct seat reservation, 100% English medium & fast-track Russian Ministry invitation letter.",
-                                        fontSize = 10.5.sp,
-                                        color = TextSecondary,
-                                        lineHeight = 13.5.sp
-                                    )
-
-                                    Spacer(modifier = Modifier.height(12.dp))
-
-                                    Button(
-                                        onClick = { onNavigateToApplyForm("bashkir") },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MedOrange,
-                                            contentColor = SurfaceWhite
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Description,
-                                            contentDescription = null,
-                                            tint = SurfaceWhite,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
+                                    // Headline & Description on left 62% width
+                                    Column(modifier = Modifier.fillMaxWidth(0.62f)) {
                                         Text(
-                                            text = "Fill Admission Form →",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = SurfaceWhite
+                                            text = "Start Your MBBS\nAdmission Application",
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Navy800,
+                                            lineHeight = 19.sp
                                         )
+
+                                        Spacer(modifier = Modifier.height(4.dp))
+
+                                        Text(
+                                            text = "Direct seat reservation, 100% English medium & fast-track Russian Ministry invitation letter.",
+                                            fontSize = 10.sp,
+                                            color = TextSecondary,
+                                            lineHeight = 13.5.sp
+                                        )
+
+                                        Spacer(modifier = Modifier.height(12.dp))
+
+                                        Button(
+                                            onClick = { onNavigateToApplyForm("bashkir") },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MedOrange,
+                                                contentColor = SurfaceWhite
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Description,
+                                                contentDescription = null,
+                                                tint = SurfaceWhite,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Fill Admission Form →",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = SurfaceWhite
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -685,19 +689,34 @@ fun HomeScreen(
                                     )
                             )
 
-                            // Subtle Shield graphic vector on the right
+                            // 3D Checklist & Shield Graphic on the right
                             Box(
                                 modifier = Modifier
+                                    .height(100.dp)
+                                    .width(130.dp)
                                     .align(Alignment.CenterEnd)
-                                    .padding(end = 12.dp)
-                                    .size(64.dp),
-                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.VerifiedUser,
-                                    contentDescription = null,
-                                    tint = SurfaceWhite.copy(alpha = 0.12f),
-                                    modifier = Modifier.size(54.dp)
+                                Image(
+                                    painter = painterResource(id = R.drawable.banner_eligibility),
+                                    contentDescription = "AI Eligibility Checker",
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                                // Soft gradient overlay fading into dark navy on the left
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    Navy900,
+                                                    Navy900.copy(alpha = 0.7f),
+                                                    Color.Transparent
+                                                )
+                                            )
+                                        )
                                 )
                             }
 
@@ -718,7 +737,7 @@ fun HomeScreen(
                                             fontSize = 8.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = SurfaceWhite,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
                                         )
                                     }
 
@@ -738,6 +757,8 @@ fun HomeScreen(
                                     )
                                 }
 
+                                Spacer(modifier = Modifier.width(8.dp))
+
                                 Button(
                                     onClick = onNavigateToEligibility,
                                     shape = RoundedCornerShape(10.dp),
@@ -747,12 +768,23 @@ fun HomeScreen(
                                     ),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                                 ) {
-                                    Text(
-                                        text = "Check Now",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = SurfaceWhite
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(
+                                            text = "Check Now",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = SurfaceWhite
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.Bolt,
+                                            contentDescription = null,
+                                            tint = SurfaceWhite,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
