@@ -1,5 +1,7 @@
 package com.medrussia.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +44,7 @@ fun ProfileScreen(
     onNavigateToEligibility: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var notificationsEnabled by remember { mutableStateOf(true) }
     var whatsappUpdatesEnabled by remember { mutableStateOf(true) }
     var currencyPreferenceInr by remember { mutableStateOf(true) }
@@ -440,8 +443,13 @@ fun ProfileScreen(
                     ProfileMenuRow(
                         icon = Icons.Default.HeadsetMic,
                         title = "24/7 Admissions Helpline",
-                        subtitle = "Speak directly to Senior Counselor desk",
-                        onClick = {}
+                        subtitle = "+91 73750 17401 • Direct WhatsApp & Phone Call",
+                        onClick = {
+                            try {
+                                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:+917375017401"))
+                                context.startActivity(intent)
+                            } catch (_: Exception) {}
+                        }
                     )
 
                     HorizontalDivider(color = BorderLight)

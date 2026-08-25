@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -42,22 +43,45 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
+// Official MedRussia Contact Channels from Web Platform
+const val OFFICIAL_COUNSELOR_PHONE = "+91 73750 17401"
+const val OFFICIAL_COUNSELOR_PHONE_URI = "tel:+917375017401"
+const val OFFICIAL_WHATSAPP_URL = "https://wa.me/917375017401?text=Hello%20Amit%20Sir,%20I%20have%20a%20query%20regarding%20MBBS%20in%20Russia."
+const val OFFICIAL_INSTAGRAM_URL = "https://www.instagram.com/med_vlog716/"
+const val OFFICIAL_YOUTUBE_URL = "https://youtube.com/@amit_gurjar-w1"
+
 data class CounselorMessage(
     val id: String = UUID.randomUUID().toString(),
     val isUser: Boolean,
     val text: String,
     val timestamp: String = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date()),
-    val counselorName: String = "Dr. Amit Sharma"
+    val counselorName: String = "Amit Gurjar (Lead Counselor)"
+)
+
+data class CounselorProfile(
+    val name: String,
+    val role: String,
+    val specialization: String,
+    val avatarInitials: String,
+    val isOnline: Boolean = true
+)
+
+val OFFICIAL_COUNSELORS = listOf(
+    CounselorProfile("Amit Gurjar", "Founder & Lead Counselor", "Admissions & Strategy • MBBS in Russia", "AG", true),
+    CounselorProfile("Priya Patel", "Admissions Advisor", "NMC Documentation & MEA Visa", "PP", true),
+    CounselorProfile("Rahul Sharma", "Senior Student Mentor", "Campus Living & English Medium Hostels", "RS", true),
+    CounselorProfile("Vikram Singh", "University Relations", "Direct Ministry Quota & Seat Allocation", "VS", false)
 )
 
 /**
  * SCREEN — REAL HUMAN ADMISSION COUNSELOR & CONSULTANT DESK
- * Dedicated 1-on-1 desk for students to interact with verified human admission officers:
- * - Direct messaging with Senior Admission Counselor
- * - 1-tap Direct Phone Call dialer to official hotline (+91 80000 00000)
- * - 1-tap Direct WhatsApp chat launch
- * - Request a 1-on-1 scheduled callback modal
- * - Shortcut to 24/7 AI Medical Advisor
+ * Powered by verified MedRussia team data and official contact channels:
+ * - Direct messaging with Lead Counselor Amit Gurjar
+ * - 1-tap Direct Phone Call dialer (+91 73750 17401)
+ * - 1-tap Direct WhatsApp Support (wa.me/917375017401)
+ * - Official Social Channels: Instagram (@med_vlog716) & YouTube (@amit_gurjar-w1)
+ * - Request a 1-on-1 scheduled phone consultation
+ * - Seamless switch to 24/7 AI Medical Advisor
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +102,7 @@ fun HumanCounselorScreen(
         ?: activeApplicationData?.studentName?.ifBlank { null }
         ?: "Student"
 
+    var selectedCounselor by remember { mutableStateOf(OFFICIAL_COUNSELORS.first()) }
     var inputText by remember { mutableStateOf("") }
     var isSending by remember { mutableStateOf(false) }
     var showCallbackDialog by remember { mutableStateOf(false) }
@@ -87,18 +112,32 @@ fun HumanCounselorScreen(
         mutableStateListOf(
             CounselorMessage(
                 isUser = false,
-                text = "Namaste $studentName! I am Dr. Amit Sharma, Senior Admission Consultant at MedRussia 👨‍💼.\n\nI personally coordinate university dossiers with the Russian Ministry of Science and Higher Education and assist Indian students with:\n\n• University Seat Selection & Direct Spot Admissions\n• 100% Guaranteed MEA Apostille & Visa Processing\n• Indian Mess & Safe English-Medium Hostel Allocation\n• FMGE / NExT Coaching Support from Year 1\n\nHow may I help you with your MBBS plans today? You can also call me directly or request a callback!"
+                text = "Namaste $studentName! I am Amit Gurjar, Founder & Lead Counselor at MedRussia 👨‍⚕️.\n\nCurrently pursuing MBBS in Russia, I provide 100% transparent and verified guidance on:\n\n• Spot Admissions in 40+ Recognized Russian Medical Universities\n• 100% Guaranteed MEA Apostille & Russian Student Visa\n• Indian Mess, Safe Hostels & Indian Student Communities\n• FMGE / NExT Coaching from 1st Year\n\nFeel free to ask your questions here, or connect directly via WhatsApp, Phone, or book a 1-on-1 callback below!"
             )
         )
     }
 
     val quickQuestions = listOf(
-        "What is the total package for Bashkir State?",
-        "When is the last date for September 2026 intake?",
-        "Can I pay the tuition fee semester-wise?",
-        "Are Indian messes available in all 40 universities?",
-        "How long does the student visa process take?"
+        "What is the complete 6-year fee for Bashkir State?",
+        "When is the application deadline for September 2026 intake?",
+        "Can I pay my university tuition fees semester-wise?",
+        "Which universities have Indian mess facilities?",
+        "What documents are required for MEA Apostille?"
     )
+
+    fun openUrl(url: String) {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            context.startActivity(intent)
+        } catch (_: Exception) {}
+    }
+
+    fun makePhoneCall() {
+        try {
+            val intent = Intent(Intent.ACTION_DIAL, Uri.parse(OFFICIAL_COUNSELOR_PHONE_URI))
+            context.startActivity(intent)
+        } catch (_: Exception) {}
+    }
 
     fun sendMessage(textToSend: String) {
         if (textToSend.isBlank() || isSending) return
@@ -114,7 +153,8 @@ fun HumanCounselorScreen(
             delay(1400)
             val counselorReply = CounselorMessage(
                 isUser = false,
-                text = "Thank you for your query, $studentName. I have noted this in your dossier. An admissions coordinator is reviewing your details and will follow up with full documentation shortly. Feel free to call us directly if you need immediate assistance!"
+                counselorName = "${selectedCounselor.name} (${selectedCounselor.role})",
+                text = "Thank you $studentName. I have received your inquiry. Our senior team is reviewing your profile and will provide the full breakdown. For immediate one-on-one document verification, you can also tap the WhatsApp or Call button above!"
             )
             messages.add(counselorReply)
             isSending = false
@@ -141,19 +181,21 @@ fun HumanCounselorScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "AS",
+                                    text = selectedCounselor.avatarInitials,
                                     color = SurfaceWhite,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(SuccessGreen)
-                                    .border(2.dp, SurfaceWhite, CircleShape)
-                            )
+                            if (selectedCounselor.isOnline) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(SuccessGreen)
+                                        .border(2.dp, SurfaceWhite, CircleShape)
+                                )
+                            }
                         }
 
                         Column {
@@ -162,7 +204,7 @@ fun HumanCounselorScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "Dr. Amit Sharma",
+                                    text = selectedCounselor.name,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Navy800
@@ -175,9 +217,9 @@ fun HumanCounselorScreen(
                                 )
                             }
                             Text(
-                                text = "Senior Admission Consultant • Online",
+                                text = "${selectedCounselor.role} • ${if (selectedCounselor.isOnline) "Online" else "Available"}",
                                 fontSize = 11.sp,
-                                color = SuccessGreen,
+                                color = if (selectedCounselor.isOnline) SuccessGreen else TextMuted,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -193,35 +235,21 @@ fun HumanCounselorScreen(
                     }
                 },
                 actions = {
-                    // Direct Hotline Phone Call Button
-                    IconButton(
-                        onClick = {
-                            try {
-                                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:+918000000000"))
-                                context.startActivity(intent)
-                            } catch (_: Exception) {}
-                        }
-                    ) {
+                    // Call Helpline
+                    IconButton(onClick = { makePhoneCall() }) {
                         Icon(
                             imageVector = Icons.Default.Phone,
-                            contentDescription = "Call Desk",
+                            contentDescription = "Call Helpline",
                             tint = SuccessGreen
                         )
                     }
 
-                    // Direct WhatsApp Button
-                    IconButton(
-                        onClick = {
-                            try {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/918000000000?text=Hello%20MedRussia%20Counselor,%20I%20need%20assistance%20with%20MBBS%20Admissions%20in%20Russia."))
-                                context.startActivity(intent)
-                            } catch (_: Exception) {}
-                        }
-                    ) {
+                    // WhatsApp Support
+                    IconButton(onClick = { openUrl(OFFICIAL_WHATSAPP_URL) }) {
                         Icon(
                             imageVector = Icons.Default.Chat,
                             contentDescription = "WhatsApp Desk",
-                            tint = MedOrange
+                            tint = Color(0xFF25D366)
                         )
                     }
                 },
@@ -234,7 +262,7 @@ fun HumanCounselorScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // TOP QUICK-ACTION STRIP: Call, WhatsApp, Request Callback, Switch to AI
+            // TOP QUICK-ACTION STRIP: WhatsApp, Call, Instagram, YouTube, Callback
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = SurfaceWhite,
@@ -242,93 +270,123 @@ fun HumanCounselorScreen(
                 shadowElevation = 1.dp
             ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    // SOCIAL CHANNELS ROW
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        // Quick Action 1: Direct Hotline
-                        ActionPillButton(
-                            icon = Icons.Default.PhoneInTalk,
-                            label = "Call Hotline",
-                            color = SuccessGreen,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                try {
-                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:+918000000000"))
-                                    context.startActivity(intent)
-                                } catch (_: Exception) {}
-                            }
-                        )
-
-                        // Quick Action 2: WhatsApp Desk
-                        ActionPillButton(
+                        // 1. WhatsApp Desk
+                        SocialPillButton(
                             icon = Icons.Default.Chat,
                             label = "WhatsApp",
-                            color = MedOrange,
+                            color = Color(0xFF16A34A),
+                            bgColor = Color(0xFFDCFCE7),
                             modifier = Modifier.weight(1f),
-                            onClick = {
-                                try {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/918000000000?text=Hello%20MedRussia%20Counselor,%20I%20am%20interested%20in%20MBBS%20in%20Russia."))
-                                    context.startActivity(intent)
-                                } catch (_: Exception) {}
-                            }
+                            onClick = { openUrl(OFFICIAL_WHATSAPP_URL) }
                         )
 
-                        // Quick Action 3: Request Callback Modal
-                        ActionPillButton(
-                            icon = Icons.Default.CalendarMonth,
-                            label = "Callback",
+                        // 2. Call Helpline
+                        SocialPillButton(
+                            icon = Icons.Default.PhoneInTalk,
+                            label = "Call Desk",
                             color = MedicalBlue,
+                            bgColor = Color(0xFFEFF6FF),
                             modifier = Modifier.weight(1f),
-                            onClick = { showCallbackDialog = true }
+                            onClick = { makePhoneCall() }
+                        )
+
+                        // 3. Instagram
+                        SocialPillButton(
+                            icon = Icons.Default.PhotoCamera,
+                            label = "Instagram",
+                            color = Color(0xFFD946EF),
+                            bgColor = Color(0xFFFDF4FF),
+                            modifier = Modifier.weight(1f),
+                            onClick = { openUrl(OFFICIAL_INSTAGRAM_URL) }
+                        )
+
+                        // 4. YouTube Channel
+                        SocialPillButton(
+                            icon = Icons.Default.PlayCircle,
+                            label = "YouTube",
+                            color = MedRed,
+                            bgColor = Color(0xFFFEF2F2),
+                            modifier = Modifier.weight(1f),
+                            onClick = { openUrl(OFFICIAL_YOUTUBE_URL) }
                         )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Switch to 24/7 AI Counselor Shortcut Banner
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onNavigateToAiCounselor() },
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFF5F3FF),
-                        border = BorderStroke(1.dp, Color(0xFFDDD6FE))
+                    // Secondary Action Row: Request Callback & Switch to AI
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        // Request Callback Button
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { showCallbackDialog = true },
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFFFF7ED),
+                            border = BorderStroke(1.dp, Color(0xFFFFEDD5))
                         ) {
                             Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PhoneCallback,
+                                    contentDescription = null,
+                                    tint = MedOrange,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Book 1-on-1 Call",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MedOrange
+                                )
+                            }
+                        }
+
+                        // Switch to 24/7 AI Counselor
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onNavigateToAiCounselor() },
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFF5F3FF),
+                            border = BorderStroke(1.dp, Color(0xFFDDD6FE))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Psychology,
                                     contentDescription = null,
                                     tint = Color(0xFF7C3AED),
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Need 24/7 instant answers? Ask AI Counselor",
+                                    text = "Open 24/7 AI MD",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF6D28D9)
+                                    color = Color(0xFF7C3AED)
                                 )
                             }
-                            Text(
-                                text = "Open AI →",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF7C3AED)
-                            )
                         }
                     }
                 }
             }
 
-            // CALLBACK CONFIRMATION SNACKBAR BANNER
+            // CALLBACK CONFIRMATION BANNER
             if (callbackRequestedMessage != null) {
                 Surface(
                     color = Color(0xFFDCFCE7),
@@ -381,37 +439,38 @@ fun HumanCounselorScreen(
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Official Security & Verification Pill
+                // Official Helpline Notice Card
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, BorderLight),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = Color(0xFFEFF6FF),
-                            border = BorderStroke(1.dp, Color(0xFFBFDBFE))
-                        ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Lock,
+                                    imageVector = Icons.Default.Shield,
                                     contentDescription = null,
                                     tint = MedicalBlue,
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = "Official 1-on-1 Russian Embassy & Ministry Admission Desk",
-                                    fontSize = 10.5.sp,
+                                    text = "MedRussia Official Admissions Desk",
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MedicalBlue
+                                    color = Navy800
                                 )
                             }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Direct helpline: $OFFICIAL_COUNSELOR_PHONE • Daily 9:00 AM - 9:00 PM IST",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
                         }
                     }
                 }
@@ -433,7 +492,7 @@ fun HumanCounselorScreen(
                                 color = MedicalBlue
                             )
                             Text(
-                                text = "Dr. Amit Sharma is typing...",
+                                text = "${selectedCounselor.name} is typing...",
                                 fontSize = 11.sp,
                                 color = TextMuted,
                                 fontWeight = FontWeight.Medium
@@ -492,7 +551,7 @@ fun HumanCounselorScreen(
                         modifier = Modifier.weight(1f),
                         placeholder = {
                             Text(
-                                text = "Message Senior Counselor directly...",
+                                text = "Message ${selectedCounselor.name} directly...",
                                 fontSize = 12.5.sp,
                                 color = TextMuted
                             )
@@ -547,7 +606,7 @@ fun HumanCounselorScreen(
                         tint = MedicalBlue
                     )
                     Text(
-                        text = "Request 1-on-1 Phone Consultation",
+                        text = "Book 1-on-1 Phone Consultation",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Navy800
@@ -557,7 +616,7 @@ fun HumanCounselorScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "A Senior Russian Medical Admissions Counselor will call you directly to discuss university selection and fee structures.",
+                        text = "Amit Gurjar or a Senior Admission Advisor will call you directly to discuss universities, fee schedules, and NMC guidelines.",
                         fontSize = 12.sp,
                         color = TextSecondary
                     )
@@ -604,11 +663,11 @@ fun HumanCounselorScreen(
                 Button(
                     onClick = {
                         showCallbackDialog = false
-                        callbackRequestedMessage = "Callback scheduled for $preferredTime! Counselor will ring you."
+                        callbackRequestedMessage = "Callback booked for $preferredTime! Counselor will call $contactNumber."
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Navy800)
                 ) {
-                    Text("Confirm Callback", fontWeight = FontWeight.Bold)
+                    Text("Confirm Call", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -621,34 +680,35 @@ fun HumanCounselorScreen(
 }
 
 @Composable
-private fun ActionPillButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun SocialPillButton(
+    icon: ImageVector,
     label: String,
     color: Color,
+    bgColor: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = color.copy(alpha = 0.08f),
+        color = bgColor,
         border = BorderStroke(1.dp, color.copy(alpha = 0.25f)),
         modifier = modifier.clickable(onClick = onClick)
     ) {
-        Row(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = label,
                 tint = color,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(5.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = label,
-                fontSize = 11.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = color
             )
@@ -673,7 +733,7 @@ private fun CounselorMessageBubble(msg: CounselorMessage) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "AS",
+                    text = "AG",
                     color = SurfaceWhite,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
