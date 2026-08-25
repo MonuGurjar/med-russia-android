@@ -678,126 +678,22 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 4. AI ELIGIBILITY CHECKER BANNER
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = Navy800,
-                        shadowElevation = 3.dp
-                    ) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            // Dark gradient background
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(Navy900, Color(0xFF0F172A), Color(0xFF1E293B))
-                                        )
-                                    )
-                            )
-
-                            // 3D Checklist & Shield Graphic on the right
-                            Box(
-                                modifier = Modifier
-                                    .height(100.dp)
-                                    .width(130.dp)
-                                    .align(Alignment.CenterEnd)
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.banner_eligibility),
-                                    contentDescription = "AI Eligibility Checker",
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                                // Soft gradient overlay fading into dark navy on the left
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                colors = listOf(
-                                                    Navy900,
-                                                    Navy900.copy(alpha = 0.7f),
-                                                    Color.Transparent
-                                                )
-                                            )
-                                        )
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = MedOrange
-                                    ) {
-                                        Text(
-                                            text = "FREE AI TOOL",
-                                            fontSize = 8.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = SurfaceWhite,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(6.dp))
-
-                                    Text(
-                                        text = "Check MBBS Eligibility in 60s",
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = SurfaceWhite
-                                    )
-
-                                    Text(
-                                        text = "Calculate NMC, NEET & Budget match score",
-                                        fontSize = 10.sp,
-                                        color = Color(0xFF93C5FD)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                Button(
-                                    onClick = onNavigateToEligibility,
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MedOrange,
-                                        contentColor = SurfaceWhite
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Text(
-                                            text = "Check Now",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = SurfaceWhite
-                                        )
-                                        Icon(
-                                            imageVector = Icons.Default.Bolt,
-                                            contentDescription = null,
-                                            tint = SurfaceWhite,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                // 4. AI ELIGIBILITY CHECKER BANNER (Exact specification from media)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onNavigateToEligibility() }
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.banner_eligibility),
+                        contentDescription = "Check MBBS Eligibility in 60s - FREE AI TOOL",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(383f / 100f),
+                        contentScale = ContentScale.FillWidth
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
