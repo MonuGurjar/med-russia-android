@@ -39,6 +39,7 @@ enum class ScreenState(val depth: Int) {
 fun MedRussiaApp(
     authViewModel: AuthViewModel = remember { AuthViewModel() }
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val currentUserProfile by authViewModel.currentUserProfile.collectAsState()
 
     var currentScreen by remember { mutableStateOf(ScreenState.SPLASH) }
@@ -50,23 +51,76 @@ fun MedRussiaApp(
     var hasActiveApplication by remember { mutableStateOf(false) }
     var activeApplicationData by remember { mutableStateOf<AdmissionApplicationData?>(null) }
 
-    val currentUserId = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.id
-    LaunchedEffect(currentUserId) {
-        if (currentUserId != null) {
-            val appResult = com.medrussia.app.data.repository.ApplicationRepository().getStudentApplication(currentUserId)
-            val app = appResult.getOrNull()
-            if (app != null) {
-                hasActiveApplication = true
-                activeApplicationData = AdmissionApplicationData(
-                    studentName = app.studentName,
-                    email = app.email,
-                    phone = app.phone,
-                    selectedUniversityId = app.selectedUniversityId,
-                    intakeBatch = app.intakeBatch,
-                    hostelSharing = app.hostelSharing,
-                    indianMessOptIn = app.indianMess
-                )
-            }
+    // Restore cached application immediately on startup
+    LaunchedEffect(Unit) {
+        val cached = com.medrussia.app.data.repository.ApplicationRepository().getLocalApplication(context)
+        if (cached != null) {
+            hasActiveApplication = true
+            val dobParts = cached.dob.split(" ")
+            activeApplicationData = AdmissionApplicationData(
+                studentName = cached.studentName,
+                dobDay = dobParts.getOrNull(0) ?: "15",
+                dobMonth = dobParts.getOrNull(1) ?: "Aug",
+                dobYear = dobParts.getOrNull(2) ?: "2007",
+                gender = cached.gender.ifBlank { "Male" },
+                phone = cached.phone,
+                whatsapp = cached.whatsapp,
+                email = cached.email,
+                guardianName = cached.guardianName,
+                guardianPhone = cached.guardianPhone,
+                cityState = cached.cityState,
+                board12th = cached.board12th,
+                pcbPercentage = cached.pcbPercentage,
+                neetStatus = cached.neetStatus,
+                neetScore = cached.neetScore,
+                category = cached.category,
+                selectedUniversityId = cached.selectedUniversityId,
+                intakeBatch = cached.intakeBatch,
+                hostelSharing = cached.hostelSharing,
+                indianMessOptIn = cached.indianMess,
+                termsAccepted = true
+            )
+            selectedUniversityId = cached.selectedUniversityId
+        }
+    }
+
+    // Reactive sync: runs whenever user logs in, signs up, or user profile changes
+    LaunchedEffect(currentUserProfile?.id, currentUserProfile?.email) {
+        val profile = currentUserProfile
+        val userId = profile?.id ?: com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.id ?: ""
+        val appResult = com.medrussia.app.data.repository.ApplicationRepository().getStudentApplication(
+            studentId = userId,
+            studentEmail = profile?.email,
+            context = context
+        )
+        val app = appResult.getOrNull()
+        if (app != null) {
+            hasActiveApplication = true
+            val dobParts = app.dob.split(" ")
+            activeApplicationData = AdmissionApplicationData(
+                studentName = app.studentName.ifBlank { profile?.fullName ?: "" },
+                dobDay = dobParts.getOrNull(0) ?: "15",
+                dobMonth = dobParts.getOrNull(1) ?: "Aug",
+                dobYear = dobParts.getOrNull(2) ?: "2007",
+                gender = app.gender.ifBlank { "Male" },
+                phone = app.phone.ifBlank { profile?.phone ?: "" },
+                whatsapp = app.whatsapp.ifBlank { profile?.phone ?: "" },
+                email = app.email.ifBlank { profile?.email ?: "" },
+                guardianName = app.guardianName,
+                guardianPhone = app.guardianPhone,
+                cityState = app.cityState,
+                board12th = app.board12th,
+                pcbPercentage = app.pcbPercentage,
+                neetStatus = app.neetStatus,
+                neetScore = app.neetScore,
+                category = app.category,
+                selectedUniversityId = app.selectedUniversityId,
+                intakeBatch = app.intakeBatch,
+                hostelSharing = app.hostelSharing,
+                indianMessOptIn = app.indianMess,
+                termsAccepted = true
+            )
+            selectedUniversityId = app.selectedUniversityId
         }
     }
 
@@ -292,6 +346,7 @@ fun MedRussiaApp(
                     )
                     ScreenState.ADMISSION_FORM -> AdmissionFormScreen(
                         initialUniversityId = selectedUniversityId,
+                        existingApplicationData = activeApplicationData,
                         onNavigateBack = { currentScreen = previousScreen },
                         onSubmitSuccess = { data ->
                             hasActiveApplication = true

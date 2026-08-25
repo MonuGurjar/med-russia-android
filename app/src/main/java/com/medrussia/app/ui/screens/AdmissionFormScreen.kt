@@ -81,11 +81,13 @@ val HOSTEL_OPTIONS = listOf("2-Sharing (Standard)", "3-Sharing (Standard)", "Sin
 @Composable
 fun AdmissionFormScreen(
     initialUniversityId: String = "bashkir",
+    existingApplicationData: AdmissionApplicationData? = null,
     onNavigateBack: () -> Unit,
     onSubmitSuccess: (AdmissionApplicationData) -> Unit
 ) {
     BackHandler { onNavigateBack() }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var currentStep by remember { mutableIntStateOf(1) }
     var isSubmitting by remember { mutableStateOf(false) }
@@ -93,14 +95,47 @@ fun AdmissionFormScreen(
     val authUser = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()
     val prefillName = authUser?.userMetadata?.get("full_name")?.toString()?.replace("\"", "") ?: ""
     val prefillEmail = authUser?.email ?: ""
+    val prefillPhone = authUser?.phone ?: ""
 
     var formData by remember {
         mutableStateOf(
-            AdmissionApplicationData(
-                studentName = prefillName,
-                email = prefillEmail,
-                selectedUniversityId = initialUniversityId
-            )
+            existingApplicationData ?: run {
+                val cached = com.medrussia.app.data.repository.ApplicationRepository().getLocalApplication(context)
+                if (cached != null) {
+                    val dobParts = cached.dob.split(" ")
+                    AdmissionApplicationData(
+                        studentName = cached.studentName.ifBlank { prefillName },
+                        dobDay = dobParts.getOrNull(0) ?: "15",
+                        dobMonth = dobParts.getOrNull(1) ?: "Aug",
+                        dobYear = dobParts.getOrNull(2) ?: "2007",
+                        gender = cached.gender.ifBlank { "Male" },
+                        phone = cached.phone.ifBlank { prefillPhone },
+                        whatsapp = cached.whatsapp.ifBlank { cached.phone.ifBlank { prefillPhone } },
+                        email = cached.email.ifBlank { prefillEmail },
+                        guardianName = cached.guardianName,
+                        guardianPhone = cached.guardianPhone,
+                        cityState = cached.cityState,
+                        board12th = cached.board12th.ifBlank { "CBSE" },
+                        pcbPercentage = cached.pcbPercentage,
+                        neetStatus = cached.neetStatus.ifBlank { "Qualified (NEET 2025)" },
+                        neetScore = cached.neetScore,
+                        category = cached.category.ifBlank { "General / UR" },
+                        selectedUniversityId = cached.selectedUniversityId.ifBlank { initialUniversityId },
+                        intakeBatch = cached.intakeBatch.ifBlank { "September 2026 Batch" },
+                        hostelSharing = cached.hostelSharing.ifBlank { "2-Sharing (Standard)" },
+                        indianMessOptIn = cached.indianMess,
+                        termsAccepted = true
+                    )
+                } else {
+                    AdmissionApplicationData(
+                        studentName = prefillName,
+                        email = prefillEmail,
+                        phone = prefillPhone,
+                        whatsapp = prefillPhone,
+                        selectedUniversityId = initialUniversityId
+                    )
+                }
+            }
         )
     }
 
@@ -204,7 +239,7 @@ fun AdmissionFormScreen(
                                             currentStep = 1,
                                             stepTitle = "Application Dossier Submitted & Under Review"
                                         )
-                                        com.medrussia.app.data.repository.ApplicationRepository().submitApplication(appDto)
+                                        com.medrussia.app.data.repository.ApplicationRepository().submitApplication(appDto, context)
                                     } catch (_: Exception) {}
                                     isSubmitting = false
                                     onSubmitSuccess(formData)
