@@ -116,10 +116,10 @@ fun NotificationScreen(
             )
         }
 
-        list
+        list.toList()
     }
 
-    var notifications by remember(activeApplicationData) { mutableStateOf(initialList) }
+    var notifications by remember(activeApplicationData) { mutableStateOf<List<InAppNotification>>(initialList) }
     var selectedCategory by remember { mutableStateOf(NotificationCategory.ALL) }
 
     val unreadCount = notifications.count { !it.isRead }
