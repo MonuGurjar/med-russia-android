@@ -2,6 +2,7 @@ package com.medrussia.app.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -58,9 +60,9 @@ val ONBOARDING_STEPS = listOf(
 )
 
 /**
- * REDESIGNED 4-STEP ONBOARDING SCREEN WITH GENERATED 3D ILLUSTRATIONS
- * - High resolution 3D illustrations for all 4 steps
- * - Page 1: Grand Russian Medical Campus & NMC Recognized Student
+ * REDESIGNED 4-STEP ONBOARDING SCREEN
+ * - High resolution assets (1.png, 2.png, 3.png, 4.png)
+ * - Page 1: University Campus & Student with "38+ NMC Recognized" floating badge
  * - Page 2: Budget Calculator Mockup & Expense Breakdown
  * - Page 3: Admission Clipboard Checklist & Verified Passport Dossier
  * - Page 4: AI Assistant & Expert Medical Counselor Desk
@@ -155,6 +157,54 @@ fun OnboardingScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
+
+                        // Floating Pill Badge on Screen 1 (38+ NMC Recognized Universities)
+                        if (page == 0) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = SurfaceWhite,
+                                shadowElevation = 8.dp,
+                                border = BorderStroke(1.dp, Color(0xFFF1F5F9)),
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(start = 14.dp, bottom = 14.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFFEFF6FF)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.School,
+                                            contentDescription = null,
+                                            tint = MedicalBlue,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "38+",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Navy800
+                                        )
+                                        Text(
+                                            text = "NMC Recognized\nUniversities",
+                                            fontSize = 8.5.sp,
+                                            color = TextSecondary,
+                                            lineHeight = 11.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
