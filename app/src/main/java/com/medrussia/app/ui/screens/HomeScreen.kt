@@ -331,7 +331,9 @@ fun HomeScreen(
 
                         // Search Bar
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onNavigateToUniversities() },
                             shape = RoundedCornerShape(14.dp),
                             color = SurfaceWhite,
                             shadowElevation = 4.dp

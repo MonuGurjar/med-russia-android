@@ -49,6 +49,8 @@ fun ProfileScreen(
     var whatsappUpdatesEnabled by remember { mutableStateOf(true) }
     var currencyPreferenceInr by remember { mutableStateOf(true) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showNmcTermsDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
 
     val studentName = currentUser?.fullName?.ifBlank { null }
         ?: activeApplicationData?.studentName?.ifBlank { null }
@@ -458,7 +460,7 @@ fun ProfileScreen(
                         icon = Icons.Default.Description,
                         title = "Terms & NMC Compliance Policy",
                         subtitle = "Official foreign medical graduate regulations",
-                        onClick = {}
+                        onClick = { showNmcTermsDialog = true }
                     )
 
                     HorizontalDivider(color = BorderLight)
@@ -467,7 +469,7 @@ fun ProfileScreen(
                         icon = Icons.Default.Info,
                         title = "About MedRussia",
                         subtitle = "Official representative of 40 Russian Medical Universities",
-                        onClick = {}
+                        onClick = { showAboutDialog = true }
                     )
                 }
             }
@@ -517,6 +519,191 @@ fun ProfileScreen(
                 )
             }
         }
+    }
+
+    // TERMS & NMC COMPLIANCE MODAL DIALOG
+    if (showNmcTermsDialog) {
+        AlertDialog(
+            onDismissRequest = { showNmcTermsDialog = false },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.VerifiedUser,
+                        contentDescription = null,
+                        tint = MedicalBlue,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "Terms & NMC Gazette Policy",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy800
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "All medical universities partnered with MedRussia strictly adhere to the National Medical Commission (NMC) Foreign Medical Graduate Licentiate (FMGL) Regulations:",
+                        fontSize = 12.5.sp,
+                        color = TextSecondary,
+                        lineHeight = 17.sp
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFF0FDF4),
+                        border = BorderStroke(1.dp, Color(0xFFBBF7D0))
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "✓ 54 Months Course Duration + 12 Months Internship",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SuccessGreen
+                            )
+                            Text(
+                                text = "✓ 100% English Medium of Instruction throughout 6 years",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SuccessGreen
+                            )
+                            Text(
+                                text = "✓ Direct License to Practice in Russia before returning",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SuccessGreen
+                            )
+                            Text(
+                                text = "✓ NEET Qualification Mandatory for Indian Aspirants",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SuccessGreen
+                            )
+                            Text(
+                                text = "✓ Direct NExT / FMGE licensing examination eligibility",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SuccessGreen
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "By submitting an admission application via MedRussia, the student agrees to verify original academic credentials and abide by university hostel and embassy visa guidelines.",
+                        fontSize = 11.5.sp,
+                        color = TextMuted,
+                        lineHeight = 16.sp
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showNmcTermsDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = Navy800)
+                ) {
+                    Text("Understood", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    // ABOUT MEDRUSSIA MODAL DIALOG
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MedOrange,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "About MedRussia",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy800
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "MedRussia is the official direct admissions portal for 40+ premier Russian Government Medical Universities, helping Indian medical aspirants pursue world-class MBBS degrees in Russia.",
+                        fontSize = 12.5.sp,
+                        color = TextSecondary,
+                        lineHeight = 17.sp
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFFFF7ED),
+                        border = BorderStroke(1.dp, Color(0xFFFFEDD5))
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "★ Official Direct University Representative",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MedOrange
+                            )
+                            Text(
+                                text = "★ 100% Transparent Fees (Direct University Payment)",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MedOrange
+                            )
+                            Text(
+                                text = "★ Ministry Invitation Letter & Visa Fast-Track",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MedOrange
+                            )
+                            Text(
+                                text = "★ Indian Mess & Safe University Hostel Allocation",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MedOrange
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Lead Admissions Counselor: Amit Gurjar (MBBS in Russia)\n24/7 Helpline & WhatsApp: +91 73750 17401",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Navy800,
+                        lineHeight = 16.sp
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showAboutDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = Navy800)
+                ) {
+                    Text("Close", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 
     // LOGOUT CONFIRMATION MODAL DIALOG

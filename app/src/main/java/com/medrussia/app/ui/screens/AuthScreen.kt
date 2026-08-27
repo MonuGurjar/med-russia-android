@@ -72,6 +72,7 @@ fun AuthScreen(
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
     var agreeToTerms by remember { mutableStateOf(true) }
+    var showTermsDialog by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
 
@@ -618,8 +619,7 @@ fun AuthScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                        .clickable { agreeToTerms = !agreeToTerms },
+                        .padding(bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(
@@ -630,12 +630,25 @@ fun AuthScreen(
                             uncheckedColor = TextMuted
                         )
                     )
-                    Text(
-                        text = "I agree to the Terms of Service & Privacy Policy",
-                        fontSize = 11.5.sp,
-                        color = TextSecondary,
-                        lineHeight = 16.sp
-                    )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "I agree to the ",
+                            fontSize = 11.5.sp,
+                            color = TextSecondary,
+                            modifier = Modifier.clickable { agreeToTerms = !agreeToTerms }
+                        )
+                        Text(
+                            text = "Terms & Privacy Policy",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MedicalBlue,
+                            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                            modifier = Modifier.clickable { showTermsDialog = true }
+                        )
+                    }
                 }
             }
 
@@ -734,5 +747,91 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    // TERMS OF SERVICE & PRIVACY POLICY MODAL DIALOG
+    if (showTermsDialog) {
+        AlertDialog(
+            onDismissRequest = { showTermsDialog = false },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Description,
+                        contentDescription = null,
+                        tint = MedicalBlue,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "Terms of Service & Privacy",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy800
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "MedRussia Admissions Portal — Terms of Service & Student Data Privacy Agreement:",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy800
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFEFF6FF),
+                        border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "1. Student Data Protection: All uploaded KYC scans, marksheets, and passport copies are encrypted and transmitted solely for official university admission invitation letters.",
+                                fontSize = 11.5.sp,
+                                color = Navy800,
+                                lineHeight = 15.sp
+                            )
+                            Text(
+                                text = "2. NMC Compliance: Medical university offerings conform to National Medical Commission guidelines (54 months + 12 months internship).",
+                                fontSize = 11.5.sp,
+                                color = Navy800,
+                                lineHeight = 15.sp
+                            )
+                            Text(
+                                text = "3. Direct Fee Guarantee: Tuition & hostel fees are directly payable to university official accounts with transparent invoicing.",
+                                fontSize = 11.5.sp,
+                                color = Navy800,
+                                lineHeight = 15.sp
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "By creating an account, you consent to receive admission updates and invitation letters via WhatsApp, SMS, and in-app notifications.",
+                        fontSize = 11.sp,
+                        color = TextMuted,
+                        lineHeight = 15.sp
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        agreeToTerms = true
+                        showTermsDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Navy800)
+                ) {
+                    Text("Accept & Close", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 }
