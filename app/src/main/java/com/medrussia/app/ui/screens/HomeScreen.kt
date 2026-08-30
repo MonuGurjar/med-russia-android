@@ -1,6 +1,12 @@
 package com.medrussia.app.ui.screens
 
 import android.app.Activity
+import android.content.Context
+import android.net.Uri
+import java.io.File
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,9 +48,12 @@ data class FeaturedUniversity(
     val id: String,
     val name: String,
     val city: String,
-    val rating: String,
-    val logoUrl: String,
-    val annualTuition: String = ""
+    val feeRub: Long,
+    val rating: Double,
+    val establishedYear: Int,
+    val isNmcApproved: Boolean,
+    val hasIndianMess: Boolean,
+    val imageUrl: String
 )
 
 val FEATURED_UNIVERSITIES = listOf(
@@ -51,41 +61,56 @@ val FEATURED_UNIVERSITIES = listOf(
         id = "kazan",
         name = "Kazan Federal University",
         city = "Kazan, Russia",
-        rating = "4.7",
-        logoUrl = "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=200&q=80",
-        annualTuition = "₹4,60,000 / yr"
-    ),
-    FeaturedUniversity(
-        id = "sechenov",
-        name = "First Moscow State Medical University",
-        city = "Moscow, Russia",
-        rating = "4.6",
-        logoUrl = "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=200&q=80",
-        annualTuition = "₹7,80,000 / yr"
+        feeRub = 460000L,
+        rating = 4.7,
+        establishedYear = 1804,
+        isNmcApproved = true,
+        hasIndianMess = true,
+        imageUrl = "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800&auto=format&fit=crop&q=80"
     ),
     FeaturedUniversity(
         id = "bashkir",
         name = "Bashkir State Medical University",
         city = "Ufa, Russia",
-        rating = "4.8",
-        logoUrl = "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=200&q=80",
-        annualTuition = "₹3,40,000 / yr"
-    ),
-    FeaturedUniversity(
-        id = "orel",
-        name = "Orel State Medical University",
-        city = "Orel, Russia",
-        rating = "4.6",
-        logoUrl = "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=200&q=80",
-        annualTuition = "₹2,80,000 / yr"
+        feeRub = 340000L,
+        rating = 4.8,
+        establishedYear = 1932,
+        isNmcApproved = true,
+        hasIndianMess = true,
+        imageUrl = "https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=80"
     ),
     FeaturedUniversity(
         id = "crimea",
-        name = "Crimean Federal University",
+        name = "Crimea Federal University",
         city = "Simferopol, Russia",
-        rating = "4.5",
-        logoUrl = "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=200&q=80",
-        annualTuition = "₹3,20,000 / yr"
+        feeRub = 310000L,
+        rating = 4.6,
+        establishedYear = 1918,
+        isNmcApproved = true,
+        hasIndianMess = true,
+        imageUrl = "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=80"
+    ),
+    FeaturedUniversity(
+        id = "kursk",
+        name = "Kursk State Medical University",
+        city = "Kursk, Russia",
+        feeRub = 410000L,
+        rating = 4.7,
+        establishedYear = 1935,
+        isNmcApproved = true,
+        hasIndianMess = true,
+        imageUrl = "https://images.unsplash.com/photo-1576495199011-eb94736d05d6?w=800&auto=format&fit=crop&q=80"
+    ),
+    FeaturedUniversity(
+        id = "omsk",
+        name = "Omsk State Medical University",
+        city = "Omsk, Russia",
+        feeRub = 290000L,
+        rating = 4.5,
+        establishedYear = 1920,
+        isNmcApproved = true,
+        hasIndianMess = true,
+        imageUrl = "https://images.unsplash.com/photo-1592280771190-3e2e4d571952?w=800&auto=format&fit=crop&q=80"
     )
 )
 
@@ -97,15 +122,265 @@ data class QuickActionItem(
     val bgTint: Color
 )
 
+@Composable
+fun QuickActionCard(
+    item: QuickActionItem,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.clickable { onClick() },
+        shape = RoundedCornerShape(16.dp),
+        color = SurfaceWhite,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(item.bgTint),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = item.title,
+                        tint = item.iconTint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.Center) {
+                    Text(
+                        text = item.title,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy800,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (item.subtitle.isNotBlank()) {
+                        Text(
+                            text = item.subtitle,
+                            fontSize = 9.5.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF8FAFC)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = "Go",
+                    tint = Color(0xFF94A3B8),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun UniversityTileItem(
+    uni: FeaturedUniversity,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        shape = RoundedCornerShape(14.dp),
+        color = SurfaceWhite,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Circular University Image/Logo Badge
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF8FAFC))
+                    .border(1.dp, Color(0xFFE2E8F0), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = uni.imageUrl,
+                    contentDescription = uni.name,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            }
+
+            // University Name & City + Star Rating
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = uni.name,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Navy800,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = uni.city,
+                        fontSize = 10.5.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = "Rating",
+                            tint = Color(0xFF16A34A),
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = uni.rating.toString(),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF16A34A)
+                        )
+                    }
+                }
+            }
+
+            // View Details Button
+            OutlinedButton(
+                onClick = onClick,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MedicalBlue
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.height(32.dp)
+            ) {
+                Text(
+                    text = "View Details",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MedicalBlue
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileMenuItem(
+    icon: ImageVector,
+    iconBg: Color,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = SurfaceBackground,
+        border = BorderStroke(1.dp, BorderLight),
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(iconBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Navy800
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = TextSecondary
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
 /**
- * SCREEN 8 — DASHBOARD / HOMESCREEN
- * - Top Profile & Greeting Header with Notification & Chat badges
- * - Quick Search Bar
- * - Live Application Status Tracker Card
- * - 4-Item Quick Action Grid (Explorer, Calculator, Vault, AI Chat)
+ * SCREEN 01 — STUDENT HOME DASHBOARD
+ * Modern, clean, conversion-focused design with:
+ * - Dynamic Welcome Bar with Student Profile Avatar
+ * - Full-Width Search Input (Name, City, Fees)
+ * - Hero Admission Callout Banner
+ * - 4-Tile Quick Action Grid (Admission Hub)
  * - Horizontal Featured Universities Carousel
  * - AI Eligibility Checker Callout Banner
- * - Bottom Navigation Bar
+ * - Persistent Bottom Navigation Bar with Smooth In-Place Tab Transitions
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,6 +390,9 @@ fun HomeScreen(
     activeApplicationData: com.medrussia.app.ui.screens.AdmissionApplicationData? = null,
     onNavigateToUniversities: () -> Unit = {},
     onUniversityClick: (String) -> Unit = {},
+    onCompareClick: (List<String>) -> Unit = {},
+    onProfileUpdated: (com.medrussia.app.data.model.UserProfileDto) -> Unit = {},
+    onAvatarUploaded: (ByteArray) -> Unit = {},
     onNavigateToCalculator: () -> Unit = {},
     onNavigateToEligibility: () -> Unit = {},
     onNavigateToVault: () -> Unit = {},
@@ -144,64 +422,85 @@ fun HomeScreen(
     val scrollState = rememberScrollState()
 
     val quickActions = listOf(
-        QuickActionItem("Universities", "38+ Recognized", Icons.Default.School, MedicalBlue, MedicalBlueLight),
-        QuickActionItem("Calculator", "6-Yr Budget", Icons.Default.Calculate, MedRed, MedRedLight),
-        QuickActionItem("Doc Vault", "Checklist & KYC", Icons.Default.FolderShared, Color(0xFF0D9488), Color(0xFFF0FDFA)),
-        QuickActionItem("AI Counselor", "24/7 Gemini AI", Icons.Default.Psychology, Color(0xFF7C3AED), Color(0xFFF5F3FF))
+        QuickActionItem("Universities", "", Icons.Default.School, MedicalBlue, MedicalBlueLight),
+        QuickActionItem("Calculator", "", Icons.Default.Calculate, MedRed, MedRedLight),
+        QuickActionItem("Doc Vault", "", Icons.Default.FolderShared, Color(0xFF0D9488), Color(0xFFF0FDFA)),
+        QuickActionItem("AI Counselor", "", Icons.Default.Psychology, Color(0xFF7C3AED), Color(0xFFF5F3FF))
     )
+
+    BackHandler(enabled = selectedTab != 0) {
+        selectedTab = 0
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            // Modern Material 3 Bottom Navigation Bar
-            NavigationBar(
-                containerColor = SurfaceWhite,
-                tonalElevation = 8.dp,
-                windowInsets = NavigationBarDefaults.windowInsets
+            // Sleek & Compact Modern Bottom Navigation Bar
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = SurfaceWhite,
+                shadowElevation = 8.dp,
+                border = BorderStroke(0.5.dp, Color(0xFFE2E8F0))
             ) {
-                val navItems = listOf(
-                    Triple("Home", Icons.Default.Home, 0),
-                    Triple("Explore", Icons.Default.School, 1),
-                    Triple("Calculator", Icons.Default.Calculate, 2),
-                    Triple("Counselor", Icons.Default.SupportAgent, 3),
-                    Triple("Profile", Icons.Default.Person, 4)
-                )
-
-                navItems.forEach { (label, icon, index) ->
-                    val isSelected = selectedTab == index
-                    NavigationBarItem(
-                        selected = isSelected,
-                        onClick = {
-                            selectedTab = index
-                            when (index) {
-                                1 -> onNavigateToUniversities()
-                                2 -> onNavigateToCalculator()
-                                3 -> onNavigateToHumanCounselor()
-                                4 -> onNavigateToProfile()
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = label,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = label,
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Navy800,
-                            selectedTextColor = Navy800,
-                            indicatorColor = MedicalBlueLight,
-                            unselectedIconColor = TextMuted,
-                            unselectedTextColor = TextMuted
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val navItems = listOf(
+                            Triple("Home", Icons.Default.Home, 0),
+                            Triple("Explore", Icons.Default.School, 1),
+                            Triple("Calculator", Icons.Default.Calculate, 2),
+                            Triple("Counselor", Icons.Default.SupportAgent, 3),
+                            Triple("Profile", Icons.Default.Person, 4)
                         )
-                    )
+
+                        navItems.forEach { (label, icon, index) ->
+                            val isSelected = selectedTab == index
+                            val activeColor = Navy800
+                            val inactiveColor = TextMuted
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { selectedTab = index }
+                                    .padding(vertical = 2.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = if (isSelected) 38.dp else 24.dp, height = 24.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (isSelected) MedicalBlueLight else Color.Transparent),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        tint = if (isSelected) activeColor else inactiveColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = label,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) activeColor else inactiveColor
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -212,11 +511,20 @@ fun HomeScreen(
                 .background(SurfaceBackground)
                 .padding(bottom = paddingValues.calculateBottomPadding())
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-            ) {
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
+                },
+                label = "HomeScreenTabTransition"
+            ) { currentTab ->
+                when (currentTab) {
+                    0 -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(scrollState)
+                        ) {
                 // 1. TOP HEADER & GREETING BAR (Edge-to-Edge with statusBarsPadding)
                 Box(
                     modifier = Modifier
@@ -235,95 +543,104 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // User Info (Clickable for Profile Screen)
+                            // User Info (Only Avatar is clickable to open profile menu)
+                            val homeContext = androidx.compose.ui.platform.LocalContext.current
+                            val homePrefs = remember { homeContext.getSharedPreferences("medrussia_user_prefs", Context.MODE_PRIVATE) }
+                            val homeUserKey = currentUser?.id ?: "current_user"
+                            val homeAvatarFile = remember(homeUserKey) { File(homeContext.filesDir, "avatars/user_avatar_${homeUserKey}.jpg") }
+                            var homeAvatarUri by remember(homeUserKey) {
+                                mutableStateOf(
+                                    if (homeAvatarFile.exists() && homeAvatarFile.length() > 0) {
+                                        Uri.fromFile(homeAvatarFile).toString()
+                                    } else {
+                                        homePrefs.getString("avatar_uri_$homeUserKey", null) ?: homePrefs.getString("active_avatar_uri", null)
+                                    }
+                                )
+                            }
+
+                            LaunchedEffect(homeUserKey) {
+                                if (homeUserKey != "current_user") {
+                                    val synced = com.medrussia.app.data.repository.AuthRepository().syncAvatarFromCloud(homeUserKey, homeAvatarFile)
+                                    if (synced && homeAvatarFile.exists() && homeAvatarFile.length() > 0) {
+                                        val cloudUri = Uri.fromFile(homeAvatarFile).toString()
+                                        homeAvatarUri = cloudUri
+                                        homePrefs.edit()
+                                            .putString("avatar_uri_$homeUserKey", cloudUri)
+                                            .putString("active_avatar_uri", cloudUri)
+                                            .apply()
+                                    }
+                                }
+                            }
+
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.clickable { onNavigateToProfile() }
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Box(
+                                Surface(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(SurfaceWhite.copy(alpha = 0.15f))
-                                        .border(1.5.dp, Color.White.copy(alpha = 0.3f), CircleShape),
-                                    contentAlignment = Alignment.Center
+                                        .clickable { showProfileSheet = true },
+                                    shape = CircleShape,
+                                    color = SurfaceWhite.copy(alpha = 0.15f),
+                                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.5f))
                                 ) {
-                                    Text(
-                                        text = currentUser?.fullName?.take(2)?.uppercase() ?: "MR",
-                                        color = SurfaceWhite,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    if (!homeAvatarUri.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = Uri.parse(homeAvatarUri),
+                                            contentDescription = "Profile Photo",
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = currentUser?.fullName?.take(2)?.uppercase() ?: "MR",
+                                                color = SurfaceWhite,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
 
                                 Column {
                                     Text(
                                         text = "Hello, ${currentUser?.fullName?.split(" ")?.firstOrNull() ?: "Future Doctor"} 👋",
                                         color = SurfaceWhite,
-                                        fontSize = 16.sp,
+                                        fontSize = 17.sp,
                                         fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "Explore Top Russian Medical Universities",
-                                        color = Color(0xFF93C5FD),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
                                     )
                                 }
                             }
 
-                            // Notification & Chat Actions
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Notification Action
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .clickable { onNavigateToNotifications() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.NotificationsNone,
+                                    contentDescription = "Notifications",
+                                    tint = SurfaceWhite,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                // Orange badge dot
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = (-4).dp, y = 4.dp)
+                                        .size(8.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.12f))
-                                        .clickable { onNavigateToAiCounselor() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ChatBubbleOutline,
-                                        contentDescription = "Chat",
-                                        tint = SurfaceWhite,
-                                        modifier = Modifier.size(18.dp)
+                                        .background(MedOrange)
                                     )
-                                    // Red badge dot
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = (-4).dp, y = 4.dp)
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(MedRed)
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.12f))
-                                        .clickable { onNavigateToNotifications() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.NotificationsNone,
-                                        contentDescription = "Notifications",
-                                        tint = SurfaceWhite,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    // Orange badge dot
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = (-4).dp, y = 4.dp)
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(MedOrange)
-                                    )
-                                }
                             }
                         }
 
@@ -461,13 +778,6 @@ fun HomeScreen(
                                                 )
                                             }
                                         }
-
-                                        Text(
-                                            text = "40+ Russian Universities",
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = TextSecondary
-                                        )
                                     }
 
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -637,7 +947,7 @@ fun HomeScreen(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MedOrange,
-                            modifier = Modifier.clickable { onNavigateToUniversities() }
+                            modifier = Modifier.clickable { selectedTab = 1 }
                         )
                     }
 
@@ -652,8 +962,8 @@ fun HomeScreen(
                                 item = item,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
-                                    if (item.title == "Universities") onNavigateToUniversities()
-                                    else onNavigateToCalculator()
+                                    if (item.title == "Universities") selectedTab = 1
+                                    else selectedTab = 2
                                 }
                             )
                         }
@@ -756,15 +1066,6 @@ fun HomeScreen(
                                     color = SurfaceWhite,
                                     lineHeight = 18.sp
                                 )
-
-                                Spacer(modifier = Modifier.height(2.dp))
-
-                                Text(
-                                    text = "Calculate NMC, NEET & Budget match score",
-                                    fontSize = 10.5.sp,
-                                    color = Color(0xFF94A3B8),
-                                    fontWeight = FontWeight.Normal
-                                )
                             }
 
                             Spacer(modifier = Modifier.width(8.dp))
@@ -822,11 +1123,6 @@ fun HomeScreen(
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Navy800
                             )
-                            Text(
-                                text = "NMC recognized • English medium curricula",
-                                fontSize = 11.sp,
-                                color = TextSecondary
-                            )
                         }
 
                         Text(
@@ -834,7 +1130,7 @@ fun HomeScreen(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MedOrange,
-                            modifier = Modifier.clickable { onNavigateToUniversities() }
+                            modifier = Modifier.clickable { selectedTab = 1 }
                         )
                     }
 
@@ -850,13 +1146,60 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(36.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+                1 -> {
+                    UniversityListScreen(
+                        onNavigateBack = { selectedTab = 0 },
+                        onUniversityClick = onUniversityClick,
+                        onCompareClick = onCompareClick
+                    )
+                }
+                2 -> {
+                    BudgetCalculatorScreen(
+                        onNavigateBack = { selectedTab = 0 },
+                        onApplyWithBudget = { uni, _ -> onNavigateToApplyForm(uni.id) }
+                    )
+                }
+                3 -> {
+                    HumanCounselorScreen(
+                        currentUser = currentUser,
+                        activeApplicationData = activeApplicationData,
+                        onNavigateBack = { selectedTab = 0 },
+                        onNavigateToAiCounselor = onNavigateToAiCounselor
+                    )
+                }
+                4 -> {
+                    ProfileScreen(
+                        currentUser = currentUser,
+                        activeApplicationData = activeApplicationData,
+                        onProfileUpdated = onProfileUpdated,
+                        onAvatarUploaded = onAvatarUploaded,
+                        onNavigateBack = { selectedTab = 0 },
+                        onNavigateToVault = onNavigateToVault,
+                        onNavigateToTracker = onNavigateToTracker,
+                        onNavigateToEligibility = onNavigateToEligibility,
+                        onLogout = onLogout
+                    )
+                }
             }
         }
     }
+}
 
-    // STUDENT PROFILE MODAL BOTTOM SHEET
+    // GOOGLE-STYLE ACCOUNT & PROFILE FLOATING MODAL SHEET
     if (showProfileSheet) {
+        val sheetContext = androidx.compose.ui.platform.LocalContext.current
+        val sheetPrefs = remember { sheetContext.getSharedPreferences("medrussia_user_prefs", Context.MODE_PRIVATE) }
+        val sheetUserKey = currentUser?.id ?: "current_user"
+        val sheetAvatarFile = remember(sheetUserKey) { File(sheetContext.filesDir, "avatars/user_avatar_${sheetUserKey}.jpg") }
+        val sheetAvatarUri = if (sheetAvatarFile.exists() && sheetAvatarFile.length() > 0) {
+            Uri.fromFile(sheetAvatarFile).toString()
+        } else {
+            sheetPrefs.getString("avatar_uri_$sheetUserKey", null) ?: sheetPrefs.getString("active_avatar_uri", null)
+        }
+
         ModalBottomSheet(
             onDismissRequest = {
                 showProfileSheet = false
@@ -868,35 +1211,78 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = 20.dp)
                     .padding(bottom = 36.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Avatar
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(listOf(Navy800, MedicalBlue))
-                        ),
-                    contentAlignment = Alignment.Center
+                // Header with Close
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = currentUser?.initials ?: "MR",
-                        color = SurfaceWhite,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
+                        text = "Google Account style",
+                        fontSize = 12.sp,
+                        color = Color.Transparent
                     )
+                    IconButton(
+                        onClick = {
+                            showProfileSheet = false
+                            selectedTab = 0
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = Navy800,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                // Avatar DP
+                Surface(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            showProfileSheet = false
+                            selectedTab = 4
+                        },
+                    shape = CircleShape,
+                    color = Navy800,
+                    border = BorderStroke(2.dp, if (!sheetAvatarUri.isNullOrBlank()) MedicalBlue else BorderLight)
+                ) {
+                    if (!sheetAvatarUri.isNullOrBlank()) {
+                        AsyncImage(
+                            model = Uri.parse(sheetAvatarUri),
+                            contentDescription = "Profile Photo",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = currentUser?.fullName?.take(2)?.uppercase() ?: "MR",
+                                color = SurfaceWhite,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = currentUser?.name?.ifBlank { null } ?: "Future Doctor",
-                    fontSize = 19.sp,
+                    text = currentUser?.fullName?.ifBlank { null } ?: "Future Doctor",
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Navy800
+                    color = Navy900
                 )
 
                 Text(
@@ -908,46 +1294,54 @@ fun HomeScreen(
                 if (!currentUser?.phone.isNullOrBlank()) {
                     Text(
                         text = currentUser?.phone ?: "",
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         color = TextMuted
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                Surface(
+                // Manage Account Pill Button
+                OutlinedButton(
+                    onClick = {
+                        showProfileSheet = false
+                        selectedTab = 4
+                    },
                     shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFFF0FDF4),
-                    border = BorderStroke(1.dp, Color(0xFF86EFAC))
+                    border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Navy800),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF16A34A))
-                        )
-                        Text(
-                            text = "Verified Session",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF166534)
-                        )
-                    }
+                    Text(
+                        text = "Manage Profile & Settings",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Navy800
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
+                HorizontalDivider(color = Color(0xFFF1F5F9))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Menu items
+                ProfileMenuItem(
+                    icon = Icons.Default.Settings,
+                    iconBg = Color(0xFFEFF6FF),
+                    iconTint = MedicalBlue,
+                    title = "Profile & Settings",
+                    subtitle = "Change name, photo & preferences",
+                    onClick = {
+                        showProfileSheet = false
+                        selectedTab = 4
+                    }
+                )
+
                 ProfileMenuItem(
                     icon = Icons.Default.FolderShared,
                     iconBg = Color(0xFFF0FDFA),
                     iconTint = Color(0xFF0D9488),
-                    title = "My Document Vault",
+                    title = "Document Vault",
                     subtitle = "Manage KYC scans & transcripts",
                     onClick = {
                         showProfileSheet = false
@@ -969,33 +1363,9 @@ fun HomeScreen(
                     }
                 )
 
-                ProfileMenuItem(
-                    icon = Icons.Default.Psychology,
-                    iconBg = Color(0xFFF5F3FF),
-                    iconTint = Color(0xFF7C3AED),
-                    title = "Ask AI Counselor",
-                    subtitle = "24/7 AI Medical Education Advisor",
-                    onClick = {
-                        showProfileSheet = false
-                        selectedTab = 0
-                        onNavigateToAiCounselor()
-                    }
-                )
-
-                ProfileMenuItem(
-                    icon = Icons.Default.SupportAgent,
-                    iconBg = Color(0xFFDCFCE7),
-                    iconTint = SuccessGreen,
-                    title = "Senior Human Counselor",
-                    subtitle = "Chat & Hotline with Official Admission Desk",
-                    onClick = {
-                        showProfileSheet = false
-                        selectedTab = 3
-                        onNavigateToHumanCounselor()
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = Color(0xFFF1F5F9))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Logout Button
                 OutlinedButton(
@@ -1006,273 +1376,28 @@ fun HomeScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(46.dp),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MedRed.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, MedRed.copy(alpha = 0.4f)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MedRed
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Default.ExitToApp,
+                        imageVector = Icons.AutoMirrored.Filled.Logout,
                         contentDescription = "Log Out",
+                        tint = MedRed,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Sign Out",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        fontSize = 13.sp,
+                        color = MedRed
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun QuickActionCard(
-    item: QuickActionItem,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = modifier.clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        color = SurfaceWhite,
-        shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(item.bgTint),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.title,
-                        tint = item.iconTint,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Column {
-                    Text(
-                        text = item.title,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Navy800,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = item.subtitle,
-                        fontSize = 9.5.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFF8FAFC)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = "Go",
-                    tint = Color(0xFF94A3B8),
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun UniversityTileItem(
-    uni: FeaturedUniversity,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        shape = RoundedCornerShape(14.dp),
-        color = SurfaceWhite,
-        shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Circular University Logo Badge
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFF8FAFC))
-                    .border(1.dp, Color(0xFFE2E8F0), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                AsyncImage(
-                    model = uni.logoUrl,
-                    contentDescription = uni.name,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape),
-                    contentScale = ContentScale.Crop
-                )
-            }
-
-            // University Name & City + Star Rating
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = uni.name,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Navy800,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = uni.city,
-                        fontSize = 10.5.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = "Rating",
-                            tint = Color(0xFF16A34A),
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Text(
-                            text = uni.rating,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF16A34A)
-                        )
-                    }
-                }
-            }
-
-            // View Details Button
-            OutlinedButton(
-                onClick = onClick,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MedicalBlue
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                modifier = Modifier.height(32.dp)
-            ) {
-                Text(
-                    text = "View Details",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MedicalBlue
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileMenuItem(
-    icon: ImageVector,
-    iconBg: Color,
-    iconTint: Color,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = SurfaceBackground,
-        border = BorderStroke(1.dp, BorderLight),
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(iconBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Navy800
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 11.sp,
-                    color = TextSecondary
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                tint = TextMuted,
-                modifier = Modifier.size(16.dp)
-            )
         }
     }
 }

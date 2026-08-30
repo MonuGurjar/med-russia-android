@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -93,6 +94,26 @@ fun AuthScreen(
             shrinkTowards = Alignment.Top
         ) + fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing))
     }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "btn_loading_pulse")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(650, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_scale"
+    )
+    val shimmerAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.75f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "shimmer_alpha"
+    )
 
     Box(
         modifier = Modifier
@@ -654,17 +675,25 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 4. Primary Button with Morphing Text & Loading Spinner
+            // 4. Primary Button with Morphing Text, Shimmer Pulse & Loading Spinner
             Button(
                 onClick = {
                     if (isSignUp) {
-                        viewModel.signUp(
-                            fullName = fullName,
-                            email = email,
-                            phone = phone,
-                            pass = password,
-                            onNavigateHome = onAuthSuccess
-                        )
+                        if (fullName.isBlank() || email.isBlank() || password.isBlank()) {
+                            viewModel.setError(com.medrussia.app.data.util.AppErrorMessages.Registration.REQUIRED_FIELD)
+                        } else if (password != confirmPassword) {
+                            viewModel.setError(com.medrussia.app.data.util.AppErrorMessages.Registration.PASSWORD_MISMATCH)
+                        } else if (phone.isNotBlank() && phone.replace("+", "").replace(" ", "").length < 10) {
+                            viewModel.setError(com.medrussia.app.data.util.AppErrorMessages.Registration.INVALID_PHONE)
+                        } else {
+                            viewModel.signUp(
+                                fullName = fullName,
+                                email = email,
+                                phone = phone,
+                                pass = password,
+                                onNavigateHome = onAuthSuccess
+                            )
+                        }
                     } else {
                         viewModel.login(
                             emailOrUsername = email,
@@ -675,37 +704,74 @@ fun AuthScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(52.dp)
+                    .then(if (isLoading) Modifier.scale(pulseScale) else Modifier),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Navy800,
-                    contentColor = SurfaceWhite
+                    contentColor = SurfaceWhite,
+                    disabledContainerColor = Navy800,
+                    disabledContentColor = SurfaceWhite
                 ),
                 elevation = ButtonDefaults.buttonElevation(
                     defaultElevation = 4.dp,
-                    pressedElevation = 1.dp
+                    pressedElevation = 1.dp,
+                    disabledElevation = 4.dp
                 ),
                 enabled = !isLoading && (if (isSignUp) agreeToTerms else true)
             ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        color = SurfaceWhite,
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.5.dp
-                    )
-                } else {
-                    AnimatedContent(
-                        targetState = isSignUp,
-                        transitionSpec = {
-                            fadeIn(animationSpec = tween(200)) togetherWith fadeOut(animationSpec = tween(200))
-                        },
-                        label = "btn_text_anim"
-                    ) { signUp ->
-                        Text(
-                            text = if (signUp) "Create Account" else "Login",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                AnimatedContent(
+                    targetState = isLoading,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(220)) + scaleIn(initialScale = 0.92f)) togetherWith
+                        (fadeOut(animationSpec = tween(180)) + scaleOut(targetScale = 0.92f))
+                    },
+                    label = "btn_content_anim"
+                ) { loading ->
+                    if (loading) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = MedOrange,
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.5.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = if (isSignUp) "Creating Account..." else "Signing in...",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SurfaceWhite.copy(alpha = shimmerAlpha)
+                            )
+                        }
+                    } else {
+                        AnimatedContent(
+                            targetState = isSignUp,
+                            transitionSpec = {
+                                fadeIn(animationSpec = tween(200)) togetherWith fadeOut(animationSpec = tween(200))
+                            },
+                            label = "btn_text_anim"
+                        ) { signUp ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = if (signUp) "Create Account" else "Login",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = SurfaceWhite,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

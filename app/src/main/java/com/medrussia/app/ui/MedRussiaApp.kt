@@ -224,6 +224,18 @@ fun MedRussiaApp(
                             previousScreen = ScreenState.DASHBOARD
                             currentScreen = ScreenState.UNIVERSITY_DETAIL
                         },
+                        onCompareClick = { ids ->
+                            compareUniversityIds = if (ids.isNotEmpty()) ids else listOf("bashkir", "kazan")
+                            previousScreen = ScreenState.DASHBOARD
+                            currentScreen = ScreenState.COMPARE
+                        },
+                        onProfileUpdated = { updated -> authViewModel.updateProfile(updated) },
+                        onAvatarUploaded = { bytes ->
+                            val uid = currentUserProfile?.id
+                            if (!uid.isNullOrBlank()) {
+                                authViewModel.uploadAvatar(uid, bytes)
+                            }
+                        },
                         onNavigateToCalculator = {
                             previousScreen = ScreenState.DASHBOARD
                             currentScreen = ScreenState.CALCULATOR
@@ -398,6 +410,13 @@ fun MedRussiaApp(
                     ScreenState.PROFILE -> ProfileScreen(
                         currentUser = currentUserProfile,
                         activeApplicationData = activeApplicationData,
+                        onProfileUpdated = { updated -> authViewModel.updateProfile(updated) },
+                        onAvatarUploaded = { bytes ->
+                            val uid = currentUserProfile?.id
+                            if (!uid.isNullOrBlank()) {
+                                authViewModel.uploadAvatar(uid, bytes)
+                            }
+                        },
                         onNavigateBack = { currentScreen = ScreenState.DASHBOARD },
                         onNavigateToVault = {
                             previousScreen = ScreenState.PROFILE

@@ -1,6 +1,7 @@
 package com.medrussia.app.ui.screens
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
@@ -26,11 +27,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.medrussia.app.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -59,6 +62,7 @@ data class VaultDocumentItem(
     val fileSize: String? = null,
     val uploadDate: String? = null,
     val localUri: Uri? = null,
+    val fileUrl: String? = null,
     val reviewerRemark: String? = null
 )
 
@@ -172,7 +176,8 @@ fun DocVaultScreen(
                         status = if (doc.status == "verified") DocStatus.VERIFIED else DocStatus.UNDER_REVIEW,
                         fileName = doc.fileName,
                         fileSize = doc.fileSize ?: "Uploaded",
-                        uploadDate = "Synced from Cloud",
+                        uploadDate = "Uploaded",
+                        fileUrl = doc.fileUrl,
                         reviewerRemark = doc.reviewerRemarks
                     )
                 }
@@ -232,7 +237,7 @@ fun DocVaultScreen(
                         fileSize = fileDetails.second,
                         uploadDate = "Uploaded Just Now",
                         localUri = uri,
-                        reviewerRemark = "Document securely stored in Supabase Storage and queued for registrar verification."
+                        reviewerRemark = "Document uploaded successfully and queued for registrar verification."
                     )
                 }
                 uploadingDocId = null
@@ -820,14 +825,187 @@ fun DocVaultScreen(
 
     // Document Preview Dialog
     selectedPreviewDoc?.let { doc ->
+        val isImage = doc.fileName?.lowercase()?.let {
+            it.endsWith(".png") || it.endsWith(".jpg") || it.endsWith(".jpeg") || it.endsWith(".webp") || it.endsWith(".bmp")
+        } ?: false
+
+        var cloudSignedUrl by remember(doc) { mutableStateOf<String?>(null) }
+        LaunchedEffect(doc) {
+            if (doc.localUri == null && !doc.fileUrl.isNullOrBlank()) {
+                val currentUserId = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.id
+                if (currentUserId != null) {
+                    cloudSignedUrl = com.medrussia.app.data.repository.DocumentVaultRepository()
+                        .getSignedDocumentUrl(doc.fileUrl)
+                        .getOrNull()
+                }
+            }
+        }
+
+        val previewModel = doc.localUri ?: cloudSignedUrl
+
         AlertDialog(
             onDismissRequest = { selectedPreviewDoc = null },
+            containerColor = SurfaceWhite,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isImage) Icons.Default.Image else Icons.Default.Description,
+                        contentDescription = null,
+                        tint = MedicalBlue,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = doc.title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy900
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Preview Container
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(210.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    ) {
+                        if (isImage && previewModel != null) {
+                            AsyncImage(
+                                model = previewModel,
+                                contentDescription = "Uploaded Image Preview",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(12.dp)),
+                                contentScale = ContentScale.Fit
+                            )
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(54.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFFEFF6FF)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (doc.fileName?.endsWith(".pdf", ignoreCase = true) == true) Icons.Default.PictureAsPdf else Icons.Default.Description,
+                                        contentDescription = null,
+                                        tint = if (doc.fileName?.endsWith(".pdf", ignoreCase = true) == true) MedRed else MedicalBlue,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = doc.fileName ?: "Document",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Navy900,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2
+                                )
+                                Text(
+                                    text = "${doc.fileSize ?: "Uploaded"} • Document Vault",
+                                    fontSize = 10.sp,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    // Open / View button if URI or signed URL available
+                    if (doc.localUri != null || cloudSignedUrl != null) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(38.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFF1F5F9),
+                            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                            onClick = {
+                                try {
+                                    val targetUri = doc.localUri ?: Uri.parse(cloudSignedUrl)
+                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(targetUri, if (isImage) "image/*" else "application/pdf")
+                                        flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+                                    }
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {}
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.OpenInNew,
+                                    contentDescription = null,
+                                    tint = Navy800,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Open Full Document",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Navy800
+                                )
+                            }
+                        }
+                    }
+
+                    // Verification Status Card
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFF0FDF4),
+                        border = BorderStroke(1.dp, Color(0xFFBBF7D0))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF16A34A),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = doc.reviewerRemark ?: "Document uploaded and queued for verification.",
+                                fontSize = 11.sp,
+                                color = Color(0xFF166534),
+                                lineHeight = 15.sp
+                            )
+                        }
+                    }
+                }
+            },
             confirmButton = {
                 Button(
                     onClick = { selectedPreviewDoc = null },
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Navy800, contentColor = SurfaceWhite)
                 ) {
-                    Text("Close Preview", color = SurfaceWhite)
+                    Text("Close Preview", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SurfaceWhite)
                 }
             },
             dismissButton = {
@@ -836,46 +1014,10 @@ fun DocVaultScreen(
                         targetDocIdForUpload = doc.id
                         filePickerLauncher.launch("*/*")
                         selectedPreviewDoc = null
-                    }
+                    },
+                    shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Replace File 📤")
-                }
-            },
-            title = {
-                Text(text = doc.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Navy800)
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(130.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFF1F5F9),
-                        border = BorderStroke(1.dp, BorderLight)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(imageVector = Icons.Default.Description, contentDescription = null, tint = MedicalBlue, modifier = Modifier.size(34.dp))
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(text = doc.fileName ?: "File Preview", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Navy800, textAlign = TextAlign.Center)
-                            Text(text = "${doc.fileSize ?: "Uploaded"} • PDF / Image", fontSize = 9.sp, color = TextSecondary)
-                        }
-                    }
-
-                    doc.reviewerRemark?.let { remark ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(6.dp),
-                            color = Color(0xFFECFDF5),
-                            border = BorderStroke(1.dp, Color(0xFFA7F3D0))
-                        ) {
-                            Text(text = "✔ Verification Status: $remark", fontSize = 10.sp, color = Color(0xFF065F46), modifier = Modifier.padding(8.dp))
-                        }
-                    }
+                    Text("Replace File 📤", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MedOrange)
                 }
             }
         )
@@ -885,24 +1027,27 @@ fun DocVaultScreen(
     selectedPreviewIssuedDoc?.let { doc ->
         AlertDialog(
             onDismissRequest = { selectedPreviewIssuedDoc = null },
+            containerColor = SurfaceWhite,
+            shape = RoundedCornerShape(18.dp),
             confirmButton = {
                 Button(
                     onClick = { selectedPreviewIssuedDoc = null },
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = SurfaceWhite)
                 ) {
-                    Text("Close", color = SurfaceWhite)
+                    Text("Close", color = SurfaceWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             },
             title = {
-                Text(text = doc.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Navy800)
+                Text(text = doc.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Navy900)
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(130.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = Color(0xFFF0FDF4),
                         border = BorderStroke(1.dp, Color(0xFF86EFAC))
                     ) {
@@ -911,13 +1056,13 @@ fun DocVaultScreen(
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(imageVector = Icons.Default.VerifiedUser, contentDescription = null, tint = Color(0xFF059669), modifier = Modifier.size(34.dp))
+                            Icon(imageVector = Icons.Default.VerifiedUser, contentDescription = null, tint = Color(0xFF059669), modifier = Modifier.size(36.dp))
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(text = doc.refNumber, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF065F46), textAlign = TextAlign.Center)
-                            Text(text = "Issued by: ${doc.issuingAuthority}", fontSize = 9.sp, color = Color(0xFF166534), textAlign = TextAlign.Center)
+                            Text(text = doc.refNumber, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF065F46), textAlign = TextAlign.Center)
+                            Text(text = "Issued by: ${doc.issuingAuthority}", fontSize = 10.sp, color = Color(0xFF166534), textAlign = TextAlign.Center)
                         }
                     }
-                    Text(text = doc.description, fontSize = 10.sp, color = TextSecondary, lineHeight = 14.sp)
+                    Text(text = doc.description, fontSize = 11.sp, color = TextSecondary, lineHeight = 15.sp)
                 }
             }
         )

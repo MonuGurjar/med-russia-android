@@ -74,10 +74,12 @@ data class CounselorChatMessage(
 fun HumanCounselorScreen(
     currentUser: UserProfileDto? = null,
     activeApplicationData: AdmissionApplicationData? = null,
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)? = null,
     onNavigateToAiCounselor: () -> Unit = {}
 ) {
-    BackHandler { onNavigateBack() }
+    if (onNavigateBack != null) {
+        BackHandler { onNavigateBack() }
+    }
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -97,7 +99,7 @@ fun HumanCounselorScreen(
         mutableStateListOf(
             CounselorChatMessage(
                 isUser = false,
-                text = "Namaste $studentName! I am Amit Gurjar, Founder & Lead Counselor at MedRussia 👨‍⚕️.\n\nCurrently pursuing MBBS in Russia, I provide 100% transparent and verified guidance on:\n\n• Spot Admissions in 40+ Recognized Russian Medical Universities\n• 100% Guaranteed MEA Apostille & Russian Student Visa\n• Indian Mess, Safe Hostels & Indian Student Communities\n• FMGE / NExT Coaching from 1st Year\n\nHow can I help you today? Feel free to ask your questions or tap WhatsApp/Call above for immediate assistance!"
+                text = "Hello $studentName, I'm Amit Gurjar, How can I help you ?"
             )
         )
     }
@@ -159,6 +161,7 @@ fun HumanCounselorScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color(0xFFF8FAFC),
         topBar = {
             TopAppBar(
@@ -221,32 +224,74 @@ fun HumanCounselorScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Navy900
-                        )
+                    if (onNavigateBack != null) {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Navy900
+                            )
+                        }
                     }
                 },
                 actions = {
-                    // Direct Call
-                    IconButton(onClick = { makeCall() }) {
-                        Icon(
-                            imageVector = Icons.Default.Phone,
-                            contentDescription = "Call Counselor",
-                            tint = Navy800
-                        )
+                    // Call Button
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFEFF6FF),
+                        border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                        modifier = Modifier.clickable { makeCall() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Phone,
+                                contentDescription = "Call Counselor",
+                                tint = MedicalBlue,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Call",
+                                color = MedicalBlue,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
-                    // Direct WhatsApp
-                    IconButton(onClick = { openWhatsApp() }) {
-                        Icon(
-                            imageVector = Icons.Default.Chat,
-                            contentDescription = "WhatsApp",
-                            tint = Color(0xFF16A34A)
-                        )
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    // WhatsApp Button
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFF0FDF4),
+                        border = BorderStroke(1.dp, Color(0xFFBBF7D0)),
+                        modifier = Modifier.clickable { openWhatsApp() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Chat,
+                                contentDescription = "WhatsApp",
+                                tint = Color(0xFF16A34A),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "WhatsApp",
+                                color = Color(0xFF16A34A),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.width(8.dp))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceWhite)
             )
@@ -258,51 +303,6 @@ fun HumanCounselorScreen(
                 .padding(paddingValues)
                 .imePadding()
         ) {
-            // 1. COMPACT QUICK ACTIONS STRIP (WhatsApp, Call, Schedule)
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = SurfaceWhite,
-                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                shadowElevation = 1.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // WhatsApp Compact Pill
-                    CompactActionPill(
-                        icon = Icons.Default.Chat,
-                        label = "WhatsApp",
-                        color = Color(0xFF16A34A),
-                        bgColor = Color(0xFFF0FDF4),
-                        modifier = Modifier.weight(1f),
-                        onClick = { openWhatsApp() }
-                    )
-
-                    // Call Desk Compact Pill
-                    CompactActionPill(
-                        icon = Icons.Default.PhoneInTalk,
-                        label = "Call Desk",
-                        color = MedicalBlue,
-                        bgColor = Color(0xFFEFF6FF),
-                        modifier = Modifier.weight(1f),
-                        onClick = { makeCall() }
-                    )
-
-                    // Book Call Compact Pill
-                    CompactActionPill(
-                        icon = Icons.Default.CalendarMonth,
-                        label = "Book Call",
-                        color = MedOrange,
-                        bgColor = Color(0xFFFFF7ED),
-                        modifier = Modifier.weight(1f),
-                        onClick = { showScheduleDialog = true }
-                    )
-                }
-            }
 
             // 2. SMALL 24/7 AI MEDICAL ASSISTANT PROMPT CARD
             Surface(
@@ -472,9 +472,7 @@ fun HumanCounselorScreen(
 
             // 5. FIXED MESSAGE COMPOSER
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding(),
+                modifier = Modifier.fillMaxWidth(),
                 color = SurfaceWhite
             ) {
                 Row(
@@ -615,43 +613,6 @@ fun HumanCounselorScreen(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun CompactActionPill(
-    icon: ImageVector,
-    label: String,
-    color: Color,
-    bgColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = bgColor,
-        border = BorderStroke(1.dp, color.copy(alpha = 0.25f)),
-        modifier = modifier.clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(vertical = 7.dp, horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = color,
-                modifier = Modifier.size(15.dp)
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = color
-            )
-        }
     }
 }
 

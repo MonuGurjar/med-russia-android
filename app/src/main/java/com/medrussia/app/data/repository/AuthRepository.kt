@@ -5,10 +5,15 @@ import com.medrussia.app.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+import com.medrussia.app.data.util.AppErrorMessages
 
 sealed class SignUpResult {
     data class Success(val profile: UserProfileDto) : SignUpResult()
@@ -77,22 +82,22 @@ class AuthRepository {
             val rawMsg = e.message ?: ""
             val userFriendlyException = when {
                 rawMsg.contains("Email not confirmed", ignoreCase = true) || rawMsg.contains("email_not_confirmed", ignoreCase = true) ->
-                    Exception("Please verify your email first. A verification link was sent to your inbox.")
+                    Exception(AppErrorMessages.Auth.EMAIL_NOT_VERIFIED)
 
-                rawMsg.contains("Invalid login credentials", ignoreCase = true) ->
-                    Exception("Incorrect email or password. Please verify your details or create an account.")
-
-                rawMsg.contains("User not found", ignoreCase = true) || rawMsg.contains("user_not_found", ignoreCase = true) ->
-                    Exception("Account does not exist with this email. Please sign up to create a new account.")
-
+                rawMsg.contains("Invalid login credentials", ignoreCase = true) || 
+                rawMsg.contains("User not found", ignoreCase = true) || 
+                rawMsg.contains("user_not_found", ignoreCase = true) || 
                 rawMsg.contains("Could not find the table", ignoreCase = true) ->
-                    Exception("Incorrect email or password. Please verify your login credentials.")
+                    Exception(AppErrorMessages.Auth.INVALID_CREDENTIALS)
 
-                rawMsg.contains("network", ignoreCase = true) || rawMsg.contains("timeout", ignoreCase = true) || rawMsg.contains("connection", ignoreCase = true) ->
-                    Exception("Unable to connect to server. Please check your internet connection and try again.")
+                rawMsg.contains("timeout", ignoreCase = true) ->
+                    Exception(AppErrorMessages.Network.REQUEST_TIMEOUT)
+
+                rawMsg.contains("network", ignoreCase = true) || rawMsg.contains("connection", ignoreCase = true) || rawMsg.contains("unreachable", ignoreCase = true) ->
+                    Exception(AppErrorMessages.Network.NO_INTERNET)
 
                 else ->
-                    Exception("Login failed. Please verify your email and password.")
+                    Exception(AppErrorMessages.Auth.INVALID_CREDENTIALS)
             }
             Result.failure(userFriendlyException)
         }
@@ -107,15 +112,19 @@ class AuthRepository {
         try {
             val cleanEmail = emailText.trim().lowercase()
 
-            // 1. Sign up via Supabase Auth
+            // 1. Sign up via Supabase Auth with user metadata
             auth.signUpWith(Email) {
                 email = cleanEmail
                 password = passwordText
+                data = kotlinx.serialization.json.buildJsonObject {
+                    put("full_name", fullName.trim())
+                    put("phone", phoneText.trim())
+                }
             }
 
             val session = auth.currentSessionOrNull()
             val user = auth.currentUserOrNull()
-            val isConfirmed = (user?.emailConfirmedAt != null || user?.confirmedAt != null) && session != null
+            val isConfirmed = session != null || user?.emailConfirmedAt != null || user?.confirmedAt != null
 
             if (user != null && isConfirmed) {
                 val newProfile = UserProfileDto(
@@ -140,7 +149,7 @@ class AuthRepository {
             if (msg.contains("confirmation", ignoreCase = true) || (msg.contains("email", ignoreCase = true) && msg.contains("requires", ignoreCase = true))) {
                 Result.success(SignUpResult.RequiresEmailVerification(emailText.trim()))
             } else if (msg.contains("already registered", ignoreCase = true) || msg.contains("User already registered", ignoreCase = true)) {
-                Result.failure(Exception("This email is already registered. Please log in instead."))
+                Result.failure(Exception(AppErrorMessages.Registration.ACCOUNT_EXISTS))
             } else {
                 Result.failure(e)
             }
@@ -221,4 +230,47 @@ class AuthRepository {
     fun getCurrentUserId(): String? = auth.currentUserOrNull()?.id
 
     fun getCurrentEmail(): String? = auth.currentUserOrNull()?.email
+
+    suspend fun uploadAvatar(userId: String, imageBytes: ByteArray): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val storagePath = "students/$userId/avatar.jpg"
+            val bucket = SupabaseClientProvider.storage["kyc-vault"]
+            bucket.upload(storagePath, imageBytes) {
+                upsert = true
+            }
+            val docRecord = com.medrussia.app.data.model.DocumentDto(
+                id = "${userId}_avatar",
+                userId = userId,
+                docType = "avatar",
+                fileName = "profile_avatar.jpg",
+                fileUrl = storagePath,
+                fileSize = "${(imageBytes.size / 1024).coerceAtLeast(1)} KB",
+                status = "verified",
+                isIssuedByAdmin = false
+            )
+            try {
+                postgrest["vault_documents"].upsert(docRecord)
+            } catch (_: Exception) {}
+            Result.success(storagePath)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun syncAvatarFromCloud(userId: String, localFile: java.io.File): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val storagePath = "students/$userId/avatar.jpg"
+            val bucket = SupabaseClientProvider.storage["kyc-vault"]
+            val bytes = bucket.downloadAuthenticated(storagePath)
+            if (bytes.isNotEmpty()) {
+                localFile.parentFile?.mkdirs()
+                localFile.outputStream().use { it.write(bytes) }
+                true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
 }

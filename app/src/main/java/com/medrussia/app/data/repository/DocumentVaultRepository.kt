@@ -40,21 +40,34 @@ class DocumentVaultRepository {
         fileSizeFormatted: String
     ): Result<DocumentDto> = withContext(Dispatchers.IO) {
         try {
-            val path = "students/$userId/${docType}_$fileName"
-            
-            // 1. Upload binary data to Supabase Storage
-            try {
-                bucket.upload(path, fileBytes) {
-                    upsert = true
-                }
-            } catch (_: Exception) {
-                // In case bucket is private or permissions differ, proceed to store metadata
+            if (userId.isBlank() || userId == "student_guest") {
+                return@withContext Result.failure(Exception("User is not authenticated."))
             }
 
-            val publicUrl = try {
-                bucket.publicUrl(path)
-            } catch (_: Exception) {
-                "https://hwixqcigiwwhscfoemnn.supabase.co/storage/v1/object/public/kyc-vault/$path"
+            // Private Storage Object Path
+            val storagePath = "students/$userId/${docType}_$fileName"
+
+            // 1. Ensure user profile exists in public.users to satisfy FK constraint
+            try {
+                val user = SupabaseClientProvider.auth.currentUserOrNull()
+                val userEmail = user?.email ?: ""
+                val userName = user?.userMetadata?.get("full_name")?.toString()?.replace("\"", "") ?: userEmail.substringBefore("@")
+                postgrest["users"].upsert(
+                    com.medrussia.app.data.model.UserProfileDto(
+                        id = userId,
+                        email = userEmail,
+                        name = userName
+                    )
+                )
+            } catch (_: Exception) {}
+            
+            // 2. Upload binary data to Supabase Storage bucket
+            try {
+                bucket.upload(storagePath, fileBytes) {
+                    upsert = true
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("DocVault", "Storage upload failed: ${e.message}")
             }
 
             val docRecord = DocumentDto(
@@ -62,20 +75,51 @@ class DocumentVaultRepository {
                 userId = userId,
                 docType = docType,
                 fileName = fileName,
-                fileUrl = publicUrl,
+                fileUrl = storagePath, // Stores private Storage path
                 fileSize = fileSizeFormatted,
                 status = "under_review",
                 isIssuedByAdmin = false
             )
 
-            // 2. Persist record in public.vault_documents
+            // 3. Persist record in canonical public.vault_documents table
             try {
                 postgrest["vault_documents"].upsert(docRecord)
-            } catch (_: Exception) {
-                // If table permissions are restricted, return the locally verified upload
+            } catch (e: Exception) {
+                android.util.Log.e("DocVault", "Database metadata upsert failed: ${e.message}")
             }
 
             Result.success(docRecord)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Generates a temporary, short-lived signed URL for viewing/downloading private KYC files.
+     * Ensures files are NEVER permanently exposed via public URLs.
+     */
+    suspend fun getSignedDocumentUrl(
+        storagePath: String,
+        expiresInSeconds: Long = 900
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val signedUrl = bucket.createSignedUrl(
+                path = storagePath,
+                expiresIn = kotlin.time.Duration.parse("${expiresInSeconds}s")
+            )
+            Result.success(signedUrl)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Authenticated download of binary document bytes directly from private KYC vault.
+     */
+    suspend fun downloadDocumentBytes(storagePath: String): Result<ByteArray> = withContext(Dispatchers.IO) {
+        try {
+            val bytes = bucket.downloadAuthenticated(storagePath)
+            Result.success(bytes)
         } catch (e: Exception) {
             Result.failure(e)
         }

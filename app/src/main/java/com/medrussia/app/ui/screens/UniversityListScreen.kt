@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,11 +46,13 @@ import com.medrussia.app.ui.viewmodel.UniversityViewModel
 @Composable
 fun UniversityListScreen(
     viewModel: UniversityViewModel = remember { UniversityViewModel() },
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)? = null,
     onUniversityClick: (String) -> Unit,
     onCompareClick: (List<String>) -> Unit
 ) {
-    BackHandler { onNavigateBack() }
+    if (onNavigateBack != null) {
+        BackHandler { onNavigateBack() }
+    }
 
     val uiState by viewModel.uiState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -57,6 +61,7 @@ fun UniversityListScreen(
     val selectedForCompare by viewModel.selectedForCompare.collectAsState()
 
     var showSortMenu by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
 
     val filterChips = listOf(
         "All",
@@ -66,49 +71,109 @@ fun UniversityListScreen(
         "Top Ranked"
     )
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
+    if (showFilterSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showFilterSheet = false },
+            containerColor = SurfaceWhite,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 32.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Filter Universities",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Navy800
+                    )
+                    TextButton(
+                        onClick = {
+                            viewModel.onFilterSelected("All")
+                            showFilterSheet = false
+                        }
+                    ) {
+                        Text(
+                            text = "Reset All",
+                            fontSize = 12.sp,
+                            color = MedRed,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = Color(0xFFF1F5F9))
+
+                filterChips.forEach { chip ->
+                    val isSelected = selectedFilter == chip
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                viewModel.onFilterSelected(chip)
+                                showFilterSheet = false
+                            },
+                        color = if (isSelected) Color(0xFFEFF6FF) else Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, if (isSelected) MedicalBlue else BorderLight),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Medical Universities",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Navy800
+                                text = chip,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MedicalBlue else Navy800
                             )
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(MedicalBlueLight)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "38+ NMC",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MedicalBlue
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Selected",
+                                    tint = MedicalBlue,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
-                        Text(
-                            text = "Direct government admission • 6-Yr MBBS",
-                            fontSize = 10.5.sp,
-                            color = TextSecondary
-                        )
                     }
+                }
+            }
+        }
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Medical Universities",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy800
+                    )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Navy800
-                        )
+                    if (onNavigateBack != null) {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Navy800
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -126,7 +191,6 @@ fun UniversityListScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
                         .padding(16.dp),
                     shape = RoundedCornerShape(16.dp),
                     color = Navy900,
@@ -159,42 +223,42 @@ fun UniversityListScreen(
                             }
                             Column {
                                 Text(
-                                    text = "Selected to Compare",
-                                    color = SurfaceWhite,
+                                    text = "${selectedForCompare.size} Selected",
                                     fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = SurfaceWhite
                                 )
                                 Text(
-                                    text = "Max 4 universities",
-                                    color = Color(0xFF93C5FD),
-                                    fontSize = 10.sp
+                                    text = "Tap compare to view side-by-side",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF93C5FD)
                                 )
                             }
                         }
 
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             TextButton(
                                 onClick = { viewModel.clearCompare() },
                                 colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF94A3B8))
                             ) {
-                                Text("Clear", fontSize = 11.5.sp)
+                                Text(text = "Clear", fontSize = 11.5.sp)
                             }
 
                             Button(
                                 onClick = { onCompareClick(selectedForCompare.toList()) },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MedRed,
+                                    containerColor = MedOrange,
                                     contentColor = SurfaceWhite
                                 ),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = "Compare →",
-                                    fontSize = 12.5.sp,
+                                    text = "Compare",
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -210,20 +274,21 @@ fun UniversityListScreen(
                 .background(SurfaceBackground)
                 .padding(paddingValues)
         ) {
-            // 1. Search Bar Input
+            // 1. Thinner, Sleek Search Bar Input
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(14.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .height(40.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = SurfaceWhite,
-                shadowElevation = 2.dp,
+                shadowElevation = 0.5.dp,
                 border = BorderStroke(1.dp, BorderLight)
             ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -231,74 +296,47 @@ fun UniversityListScreen(
                         imageVector = Icons.Default.Search,
                         contentDescription = "Search",
                         tint = TextMuted,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    OutlinedTextField(
+                    BasicTextField(
                         value = searchQuery,
                         onValueChange = { viewModel.onSearchQueryChanged(it) },
-                        placeholder = { Text("Search universities, cities...", fontSize = 13.sp, color = TextMuted) },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedTextColor = Navy800,
-                            unfocusedTextColor = Navy800,
-                            cursorColor = MedOrange
-                        )
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontSize = 13.sp,
+                            color = Navy800,
+                            fontWeight = FontWeight.Normal
+                        ),
+                        cursorBrush = SolidColor(MedOrange),
+                        decorationBox = { innerTextField ->
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    text = "Search universities, cities...",
+                                    fontSize = 13.sp,
+                                    color = TextMuted
+                                )
+                            }
+                            innerTextField()
+                        }
                     )
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
+                        IconButton(
+                            onClick = { viewModel.onSearchQueryChanged("") },
+                            modifier = Modifier.size(20.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Clear",
                                 tint = TextMuted,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
                 }
             }
 
-            // 2. Horizontal Scrolling Filter Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                filterChips.forEach { chip ->
-                    val isSelected = selectedFilter == chip
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { viewModel.onFilterSelected(chip) },
-                        label = {
-                            Text(
-                                text = chip,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        shape = RoundedCornerShape(999.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Navy800,
-                            selectedLabelColor = SurfaceWhite,
-                            containerColor = SurfaceWhite,
-                            labelColor = TextPrimary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isSelected,
-                            borderColor = if (isSelected) Navy800 else BorderLight
-                        )
-                    )
-                }
-            }
-
-            // 3. Count Summary & Sorting Bar
+            // 2. Streamlined Filters, Active State & Sorting Control Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -306,43 +344,88 @@ fun UniversityListScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                when (uiState) {
-                    is UniversityUiState.Success -> {
-                        val count = (uiState as UniversityUiState.Success).universities.size
-                        Text(
-                            text = "Showing $count universities",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary
-                        )
+                // Filters Trigger Button with Active State Badge
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { showFilterSheet = true },
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (selectedFilter != "All") Navy800 else SurfaceWhite,
+                        border = BorderStroke(1.dp, if (selectedFilter != "All") Navy800 else BorderLight),
+                        shadowElevation = 0.5.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Tune,
+                                contentDescription = "Filters",
+                                tint = if (selectedFilter != "All") SurfaceWhite else Navy800,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = if (selectedFilter == "All") "Filters" else "Filter: $selectedFilter",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedFilter != "All") SurfaceWhite else Navy800
+                            )
+                        }
                     }
-                    else -> Text("Loading...", fontSize = 11.5.sp, color = TextSecondary)
+
+                    if (selectedFilter != "All") {
+                        Surface(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { viewModel.onFilterSelected("All") },
+                            shape = CircleShape,
+                            color = Color(0xFFF1F5F9)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Clear filter",
+                                tint = TextSecondary,
+                                modifier = Modifier.padding(4.dp).size(12.dp)
+                            )
+                        }
+                    }
                 }
 
-                // Sort Dropdown Button
+                // Compact, subtle sort dropdown button
                 Box {
                     Surface(
                         modifier = Modifier.clickable { showSortMenu = true },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(7.dp),
                         color = SurfaceWhite,
-                        border = BorderStroke(1.dp, BorderLight)
+                        border = BorderStroke(0.8.dp, BorderLight)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Sort,
                                 contentDescription = "Sort",
-                                tint = Navy800,
-                                modifier = Modifier.size(14.dp)
+                                tint = TextSecondary,
+                                modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = selectedSort,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = Navy800
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null,
+                                tint = TextSecondary,
+                                modifier = Modifier.size(12.dp)
                             )
                         }
                     }
@@ -353,7 +436,7 @@ fun UniversityListScreen(
                     ) {
                         listOf("Popularity", "Fee: Low to High", "Fee: High to Low").forEach { sort ->
                             DropdownMenuItem(
-                                text = { Text(sort, fontSize = 12.5.sp) },
+                                text = { Text(sort, fontSize = 12.sp) },
                                 onClick = {
                                     viewModel.onSortSelected(sort)
                                     showSortMenu = false
@@ -361,6 +444,27 @@ fun UniversityListScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // 3. Count Summary Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                when (uiState) {
+                    is UniversityUiState.Success -> {
+                        val count = (uiState as UniversityUiState.Success).universities.size
+                        Text(
+                            text = "Showing $count universities",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondary
+                        )
+                    }
+                    else -> Text("Loading universities...", fontSize = 12.sp, color = TextSecondary)
                 }
             }
 
@@ -561,8 +665,9 @@ fun UniversityDirectoryCard(
                         BadgePill(
                             label = "Indian Mess",
                             icon = Icons.Default.Restaurant,
-                            textColor = SurfaceWhite,
-                            bgColor = Color(0xFFEA580C)
+                            textColor = Color(0xFFC2410C),
+                            bgColor = Color(0xFFFF8A4D).copy(alpha = 0.18f),
+                            borderColor = Color(0xFFFF8A4D).copy(alpha = 0.45f)
                         )
                     }
                     BadgePill(
@@ -659,15 +764,16 @@ fun BadgePill(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     textColor: Color,
-    bgColor: Color
+    bgColor: Color,
+    borderColor: Color? = null
 ) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(bgColor)
-            .padding(horizontal = 6.dp, vertical = 3.dp)
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = bgColor,
+        border = borderColor?.let { BorderStroke(0.8.dp, it) }
     ) {
         Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {

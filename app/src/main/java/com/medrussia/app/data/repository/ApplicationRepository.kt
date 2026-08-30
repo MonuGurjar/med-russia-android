@@ -59,16 +59,29 @@ class ApplicationRepository {
     }
 
     suspend fun submitApplication(application: ApplicationDto, context: Context? = null): Result<ApplicationDto> = withContext(Dispatchers.IO) {
-        memoryCachedApp = application
+        // If an existing application exists, preserve its admin-assigned status and step progress
+        val existing = memoryCachedApp ?: (if (context != null) getLocalApplication(context) else null)
+        val securedApplication = if (existing != null && (existing.id == application.id || existing.studentId == application.studentId)) {
+            application.copy(
+                status = existing.status,
+                currentStep = existing.currentStep,
+                stepTitle = existing.stepTitle,
+                remarks = existing.remarks
+            )
+        } else {
+            application
+        }
+
+        memoryCachedApp = securedApplication
         if (context != null) {
-            saveLocalApplication(context, application)
+            saveLocalApplication(context, securedApplication)
         }
         try {
-            postgrest["applications"].upsert(application)
-            Result.success(application)
+            postgrest["applications"].upsert(securedApplication)
+            Result.success(securedApplication)
         } catch (_: Exception) {
             // Local persistence succeeded even if remote network has delay/offline
-            Result.success(application)
+            Result.success(securedApplication)
         }
     }
 

@@ -1,7 +1,11 @@
 package com.medrussia.app.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -18,17 +22,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.medrussia.app.data.model.UserProfileDto
 import com.medrussia.app.ui.theme.*
+import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * USER PROFILE & ACCOUNT SETTINGS SCREEN
  * Pure data-driven profile with no dummy/hardcoded data:
  * - Dynamically displays real authenticated user and admission data
- * - Handles empty/unfilled profile fields gracefully with "Not Provided"
+ * - Profile Picture (DP) customization & local persistent storage
+ * - Direct Name & Phone editing with Supabase & session synchronization
  * - Document Vault & Tracker shortcuts
  * - Notification and communication preferences
  * - Secure logout
@@ -38,13 +47,103 @@ import com.medrussia.app.ui.theme.*
 fun ProfileScreen(
     currentUser: UserProfileDto? = null,
     activeApplicationData: AdmissionApplicationData? = null,
-    onNavigateBack: () -> Unit = {},
+    onProfileUpdated: (UserProfileDto) -> Unit = {},
+    onAvatarUploaded: (ByteArray) -> Unit = {},
+    onNavigateBack: (() -> Unit)? = null,
     onNavigateToVault: () -> Unit = {},
     onNavigateToTracker: () -> Unit = {},
     onNavigateToEligibility: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
+    if (onNavigateBack != null) {
+        BackHandler { onNavigateBack() }
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val sharedPrefs = remember { context.getSharedPreferences("medrussia_user_prefs", Context.MODE_PRIVATE) }
+    val userIdKey = currentUser?.id ?: "current_user"
+
+    // Helper to get persistent avatar path
+    fun getSavedAvatarUri(): String? {
+        val avatarFile = File(context.filesDir, "avatars/user_avatar_${userIdKey}.jpg")
+        if (avatarFile.exists() && avatarFile.length() > 0) {
+            return Uri.fromFile(avatarFile).toString()
+        }
+        return sharedPrefs.getString("avatar_uri_$userIdKey", null) ?: sharedPrefs.getString("active_avatar_uri", null)
+    }
+
+    var avatarUriString by remember { mutableStateOf(getSavedAvatarUri()) }
+
+    // Automatic Cloud Sync across multiple devices
+    LaunchedEffect(userIdKey) {
+        if (userIdKey != "current_user") {
+            val avatarFile = File(context.filesDir, "avatars/user_avatar_${userIdKey}.jpg")
+            val synced = com.medrussia.app.data.repository.AuthRepository().syncAvatarFromCloud(userIdKey, avatarFile)
+            if (synced && avatarFile.exists() && avatarFile.length() > 0) {
+                val newUri = Uri.fromFile(avatarFile).toString()
+                avatarUriString = newUri
+                sharedPrefs.edit()
+                    .putString("avatar_uri_$userIdKey", newUri)
+                    .putString("active_avatar_uri", newUri)
+                    .apply()
+            }
+        }
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val avatarDir = File(context.filesDir, "avatars").apply { if (!exists()) mkdirs() }
+                val avatarFile = File(avatarDir, "user_avatar_${userIdKey}.jpg")
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                if (bytes != null && bytes.isNotEmpty()) {
+                    avatarFile.outputStream().use { it.write(bytes) }
+                    val persistentUri = Uri.fromFile(avatarFile).toString()
+                    avatarUriString = persistentUri
+                    sharedPrefs.edit()
+                        .putString("avatar_uri_$userIdKey", persistentUri)
+                        .putString("active_avatar_uri", persistentUri)
+                        .putString("avatar_path_$userIdKey", avatarFile.absolutePath)
+                        .apply()
+                    
+                    // Upload to Cloud (Supabase Storage) so Device 2 gets it instantly!
+                    if (userIdKey != "current_user") {
+                        onAvatarUploaded(bytes)
+                    }
+                }
+            } catch (e: Exception) {
+                val fallbackUri = uri.toString()
+                avatarUriString = fallbackUri
+                sharedPrefs.edit()
+                    .putString("avatar_uri_$userIdKey", fallbackUri)
+                    .putString("active_avatar_uri", fallbackUri)
+                    .apply()
+            }
+        }
+    }
+
+    var showEditProfileDialog by remember { mutableStateOf(false) }
+    var currentDisplayName by remember(currentUser, activeApplicationData) {
+        mutableStateOf(
+            currentUser?.fullName?.ifBlank { null }
+                ?: activeApplicationData?.studentName?.ifBlank { null }
+                ?: currentUser?.displayName?.ifBlank { null }
+                ?: "Student"
+        )
+    }
+    var currentDisplayPhone by remember(currentUser, activeApplicationData) {
+        mutableStateOf(
+            currentUser?.phone?.ifBlank { null }
+                ?: activeApplicationData?.phone?.ifBlank { null }
+                ?: ""
+        )
+    }
+    var editFullName by remember { mutableStateOf(currentDisplayName) }
+    var editPhone by remember { mutableStateOf(currentDisplayPhone) }
+    var isSavingProfile by remember { mutableStateOf(false) }
+
     var notificationsEnabled by remember { mutableStateOf(true) }
     var whatsappUpdatesEnabled by remember { mutableStateOf(true) }
     var currencyPreferenceInr by remember { mutableStateOf(true) }
@@ -52,18 +151,13 @@ fun ProfileScreen(
     var showNmcTermsDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
 
-    val studentName = currentUser?.fullName?.ifBlank { null }
-        ?: activeApplicationData?.studentName?.ifBlank { null }
-        ?: currentUser?.displayName?.ifBlank { null }
-        ?: "Student"
+    val studentName = currentDisplayName
 
     val studentEmail = currentUser?.email?.ifBlank { null }
         ?: activeApplicationData?.email?.ifBlank { null }
         ?: "No email registered"
 
-    val studentPhone = currentUser?.phone?.ifBlank { null }
-        ?: activeApplicationData?.phone?.ifBlank { null }
-        ?: ""
+    val studentPhone = currentDisplayPhone
 
     val neetScoreValue = activeApplicationData?.neetScore?.ifBlank { null }?.let { "$it / 720" }
         ?: currentUser?.neetScore?.let { "$it / 720" }
@@ -80,6 +174,7 @@ fun ProfileScreen(
         ?: "Not Provided"
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = SurfaceBackground,
         topBar = {
             TopAppBar(
@@ -92,12 +187,14 @@ fun ProfileScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Navy800
-                        )
+                    if (onNavigateBack != null) {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Navy800
+                            )
+                        }
                     }
                 },
                 actions = {
@@ -135,54 +232,98 @@ fun ProfileScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(contentAlignment = Alignment.BottomEnd) {
-                        Box(
+                        Surface(
                             modifier = Modifier
-                                .size(76.dp)
+                                .size(84.dp)
                                 .clip(CircleShape)
-                                .background(Navy800),
-                            contentAlignment = Alignment.Center
+                                .clickable { photoPickerLauncher.launch("image/*") },
+                            shape = CircleShape,
+                            color = Navy800,
+                            border = BorderStroke(2.5.dp, if (!avatarUriString.isNullOrBlank()) MedicalBlue else BorderLight)
                         ) {
-                            Text(
-                                text = studentName.take(2).uppercase(),
-                                color = SurfaceWhite,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
+                            if (!avatarUriString.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = Uri.parse(avatarUriString),
+                                    contentDescription = "Profile Photo",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = studentName.take(2).uppercase(),
+                                        color = SurfaceWhite,
+                                        fontSize = 26.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
                         }
 
-                        if (currentUser != null || activeApplicationData != null) {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(MedOrange)
-                                    .border(2.dp, SurfaceWhite, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Verified",
-                                    tint = SurfaceWhite,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
+                        // Camera / Edit Badge Button
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(MedicalBlue)
+                                .border(2.dp, SurfaceWhite, CircleShape)
+                                .clickable { photoPickerLauncher.launch("image/*") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CameraAlt,
+                                contentDescription = "Change Photo",
+                                tint = SurfaceWhite,
+                                modifier = Modifier.size(15.dp)
+                            )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Text(
-                        text = studentName,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Navy800
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = studentName,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Navy900
+                        )
+                        IconButton(
+                            onClick = {
+                                editFullName = currentDisplayName
+                                editPhone = currentDisplayPhone
+                                showEditProfileDialog = true
+                            },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit Name",
+                                tint = MedicalBlue,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
 
                     Text(
                         text = studentEmail,
                         fontSize = 12.sp,
                         color = TextSecondary
                     )
+
+                    if (studentPhone.isNotBlank()) {
+                        Text(
+                            text = studentPhone,
+                            fontSize = 11.5.sp,
+                            color = TextMuted
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -207,6 +348,39 @@ fun ProfileScreen(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MedicalBlue
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Edit Profile Button
+                    OutlinedButton(
+                        onClick = {
+                            editFullName = currentDisplayName
+                            editPhone = currentDisplayPhone
+                            showEditProfileDialog = true
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Navy800),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                tint = MedicalBlue,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Edit Profile & Photo",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Navy800
                             )
                         }
                     }
@@ -738,6 +912,174 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
+                    Text("Cancel", color = TextSecondary)
+                }
+            }
+        )
+    }
+
+    // EDIT PROFILE MODAL DIALOG
+    if (showEditProfileDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isSavingProfile) showEditProfileDialog = false },
+            containerColor = SurfaceWhite,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AccountCircle,
+                        contentDescription = null,
+                        tint = MedicalBlue,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Text(
+                        text = "Edit Profile",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy900
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Profile Photo preview & picker trigger
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { photoPickerLauncher.launch("image/*") }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (!avatarUriString.isNullOrBlank()) {
+                            AsyncImage(
+                                model = Uri.parse(avatarUriString),
+                                contentDescription = "Profile Photo",
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .border(1.5.dp, MedicalBlue, CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .background(Navy800),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = (editFullName.ifBlank { studentName }).take(2).uppercase(),
+                                    color = SurfaceWhite,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        Column {
+                            Text(
+                                text = "Profile Picture (DP)",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Navy800
+                            )
+                            Text(
+                                text = "Tap to choose from gallery 📷",
+                                fontSize = 11.5.sp,
+                                color = MedicalBlue,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = Color(0xFFF1F5F9))
+
+                    // Full Name Input
+                    OutlinedTextField(
+                        value = editFullName,
+                        onValueChange = { editFullName = it },
+                        label = { Text("Full Name", fontSize = 12.sp) },
+                        leadingIcon = {
+                            Icon(Icons.Default.Person, contentDescription = null, tint = MedicalBlue)
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+
+                    // Phone Number Input
+                    OutlinedTextField(
+                        value = editPhone,
+                        onValueChange = { editPhone = it },
+                        label = { Text("Phone Number", fontSize = 12.sp) },
+                        leadingIcon = {
+                            Icon(Icons.Default.Phone, contentDescription = null, tint = MedicalBlue)
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (editFullName.isNotBlank()) {
+                            isSavingProfile = true
+                            coroutineScope.launch {
+                                currentDisplayName = editFullName.trim()
+                                currentDisplayPhone = editPhone.trim()
+
+                                val currentId = currentUser?.id ?: "student_${System.currentTimeMillis()}"
+                                val currentEmail = currentUser?.email ?: studentEmail
+                                val updated = currentUser?.copy(
+                                    name = editFullName.trim(),
+                                    phone = editPhone.trim().takeIf { it.isNotBlank() }
+                                ) ?: UserProfileDto(
+                                    id = currentId,
+                                    email = currentEmail,
+                                    name = editFullName.trim(),
+                                    phone = editPhone.trim().takeIf { it.isNotBlank() }
+                                )
+
+                                onProfileUpdated(updated)
+                                try {
+                                    val repo = com.medrussia.app.data.repository.AuthRepository()
+                                    repo.updateProfile(updated)
+                                } catch (_: Exception) {}
+                                isSavingProfile = false
+                                showEditProfileDialog = false
+                            }
+                        }
+                    },
+                    enabled = editFullName.isNotBlank() && !isSavingProfile,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Navy800, contentColor = SurfaceWhite)
+                ) {
+                    if (isSavingProfile) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = SurfaceWhite,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Save Changes", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SurfaceWhite)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showEditProfileDialog = false },
+                    enabled = !isSavingProfile
+                ) {
                     Text("Cancel", color = TextSecondary)
                 }
             }
