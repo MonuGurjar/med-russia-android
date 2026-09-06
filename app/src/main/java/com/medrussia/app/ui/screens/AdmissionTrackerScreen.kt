@@ -19,16 +19,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medrussia.app.data.model.ApplicationDto
-import com.medrussia.app.data.remote.SupabaseClientProvider
 import com.medrussia.app.data.repository.ApplicationRepository
+import com.medrussia.app.data.repository.AuthRepository
 import com.medrussia.app.ui.theme.*
-
-import com.medrussia.app.ui.viewmodel.ALL_40_UNIVERSITIES
+import com.medrussia.app.ui.viewmodel.UniversityViewModel
 
 enum class MilestoneStatus {
     COMPLETED,
@@ -49,7 +49,7 @@ data class AdmissionMilestone(
 
 /**
  * SCREEN 16 — LIVE ADMISSION PROGRESS TRACKER
- * Dynamically populated from Supabase live application state or in-memory submitted dossier.
+ * Dynamically populated from live application state or in-memory submitted dossier.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,33 +63,39 @@ fun AdmissionTrackerScreen(
 ) {
     BackHandler { onNavigateBack() }
 
-    val currentUserId = SupabaseClientProvider.auth.currentUserOrNull()?.id
+    val context = LocalContext.current
     var liveApp by remember { mutableStateOf<ApplicationDto?>(null) }
-    var isLoading by remember { mutableStateOf(currentUserId != null && activeApplicationData == null) }
+    var isLoading by remember { mutableStateOf(activeApplicationData == null) }
 
-    LaunchedEffect(currentUserId) {
-        if (currentUserId != null) {
-            val res = ApplicationRepository().getStudentApplication(currentUserId)
-            val app = res.getOrNull()
-            if (app != null) {
-                liveApp = app
-            }
+    LaunchedEffect(Unit) {
+        val profile = AuthRepository().getCurrentProfile()
+        val userId = profile?.id ?: "me"
+        val res = ApplicationRepository().getStudentApplication(
+            studentId = userId,
+            studentEmail = profile?.email,
+            context = context
+        )
+        val app = res.getOrNull()
+        if (app != null) {
+            liveApp = app
         }
         isLoading = false
     }
 
     val hasActiveApp = liveApp != null || activeApplicationData != null
 
+    val universityViewModel: UniversityViewModel = remember { UniversityViewModel() }
     val chosenUni = liveApp?.selectedUniversityId?.let { id ->
-        ALL_40_UNIVERSITIES.find { it.id.equals(id, ignoreCase = true) }?.name
+        universityViewModel.getUniversityById(id)?.name ?: id
     } ?: activeApplicationData?.let { app ->
-        ALL_40_UNIVERSITIES.find { it.id.equals(app.selectedUniversityId, ignoreCase = true) }?.name
-    } ?: ALL_40_UNIVERSITIES.find { it.id.equals(universityName, ignoreCase = true) }?.name ?: universityName
+        universityViewModel.getUniversityById(app.selectedUniversityId)?.name ?: app.selectedUniversityId
+    } ?: universityViewModel.getUniversityById(universityName)?.name ?: universityName
 
-    val currentStatus = liveApp?.status ?: "Submitted & Under Review"
-    val appId = liveApp?.id ?: "APP-${activeApplicationData?.selectedUniversityId?.take(4)?.uppercase() ?: "MBBS"}-${System.currentTimeMillis().toString().takeLast(6)}"
+    val currentStep = liveApp?.currentStep ?: (if (activeApplicationData != null) 1 else 0)
+    val currentStatus = liveApp?.status ?: (if (activeApplicationData != null) "Submitted & Under Review" else "No Application")
+    val appId = liveApp?.id ?: (activeApplicationData?.let { "APP-${it.selectedUniversityId.take(4).uppercase()}-${System.currentTimeMillis().toString().takeLast(6)}" } ?: "")
 
-    val dynamicMilestones = remember(liveApp, activeApplicationData, hasActiveApp, chosenUni) {
+    val dynamicMilestones = remember(liveApp, activeApplicationData, hasActiveApp, chosenUni, currentStep) {
         if (!hasActiveApp) {
             emptyList()
         } else {
@@ -98,35 +104,47 @@ fun AdmissionTrackerScreen(
                     stepNumber = 1,
                     title = "Application Submitted & KYC Received",
                     authority = "MedRussia Admissions Board",
-                    dateOrEta = "Application ID: ${appId.take(16)}",
+                    dateOrEta = if (appId.isNotBlank()) "Dossier #$appId" else "Submitted",
                     description = "10th/12th PCB eligibility and NEET scorecard submitted for registrar review.",
-                    status = MilestoneStatus.COMPLETED,
+                    status = if (currentStep >= 1) MilestoneStatus.COMPLETED else MilestoneStatus.IN_PROGRESS,
                     actionText = "View KYC Dossier"
                 ),
                 AdmissionMilestone(
                     stepNumber = 2,
                     title = "Official University Admission Letter",
                     authority = "$chosenUni Registrar Office",
-                    dateOrEta = if (currentStatus.contains("Letter", ignoreCase = true)) "Letter Issued" else "Under Scrutiny (Est. 3-5 days)",
+                    dateOrEta = if (currentStep > 2) "Letter Issued" else if (currentStep == 2) "Under Scrutiny (Est. 3-5 days)" else "Pending Step 1",
                     description = "Official acceptance letter confirming reserved seat in General Medicine (MD/MBBS) 100% English Medium.",
-                    status = if (currentStatus.contains("Letter", ignoreCase = true)) MilestoneStatus.COMPLETED else MilestoneStatus.IN_PROGRESS,
-                    actionText = if (currentStatus.contains("Letter", ignoreCase = true)) "Download Letter" else null
+                    status = when {
+                        currentStep > 2 -> MilestoneStatus.COMPLETED
+                        currentStep == 2 -> MilestoneStatus.IN_PROGRESS
+                        else -> MilestoneStatus.UPCOMING
+                    },
+                    actionText = if (currentStep >= 2) "Download Letter" else null
                 ),
                 AdmissionMilestone(
                     stepNumber = 3,
                     title = "Russian Ministry Official Invitation (Telex)",
                     authority = "Ministry of Science & Higher Education (Moscow)",
-                    dateOrEta = "Processing (Est. 2-3 weeks)",
+                    dateOrEta = if (currentStep > 3) "Telex Issued" else if (currentStep == 3) "Processing (Est. 2-3 weeks)" else "Scheduled after Step 2",
                     description = "Government clearance Yellow Slip legal clearance required for student visa stamping.",
-                    status = MilestoneStatus.UPCOMING
+                    status = when {
+                        currentStep > 3 -> MilestoneStatus.COMPLETED
+                        currentStep == 3 -> MilestoneStatus.IN_PROGRESS
+                        else -> MilestoneStatus.UPCOMING
+                    }
                 ),
                 AdmissionMilestone(
                     stepNumber = 4,
                     title = "MEA Apostille & Russian Student Visa Stamping",
                     authority = "Russian Embassy (New Delhi) & MEA India",
-                    dateOrEta = "Scheduled after Telex release",
+                    dateOrEta = if (currentStep > 4) "Visa Stamped" else if (currentStep == 4) "In Embassy Processing" else "Scheduled after Telex release",
                     description = "MEA barcode sticker on 12th certificate and physical student visa stamped on passport.",
-                    status = MilestoneStatus.UPCOMING
+                    status = when {
+                        currentStep > 4 -> MilestoneStatus.COMPLETED
+                        currentStep == 4 -> MilestoneStatus.IN_PROGRESS
+                        else -> MilestoneStatus.UPCOMING
+                    }
                 ),
                 AdmissionMilestone(
                     stepNumber = 5,
@@ -134,7 +152,7 @@ fun AdmissionTrackerScreen(
                     authority = "MedRussia On-Ground Team (Russia)",
                     dateOrEta = "September / October 2026 Batch",
                     description = "Airport reception in Moscow/Ufa, university enrollment, biometric medical test & hostel allotment.",
-                    status = MilestoneStatus.UPCOMING
+                    status = if (currentStep >= 5) MilestoneStatus.COMPLETED else MilestoneStatus.UPCOMING
                 )
             )
         }

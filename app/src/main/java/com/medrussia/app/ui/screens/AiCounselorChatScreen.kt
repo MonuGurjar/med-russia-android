@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.medrussia.app.data.model.UniversityDto
 import com.medrussia.app.ui.theme.*
-import com.medrussia.app.ui.viewmodel.ALL_40_UNIVERSITIES
 import com.medrussia.app.ui.viewmodel.UniversityViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,12 +82,16 @@ fun AiCounselorChatScreen(
     var inputText by remember { mutableStateOf("") }
     var isAiTyping by remember { mutableStateOf(false) }
 
-    val currentUserId = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.id ?: "student_guest"
-    val studentDisplayName = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()
-        ?.userMetadata?.get("full_name")?.toString()?.replace("\"", "")
-        ?.ifBlank { null }
-        ?: com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.email?.substringBefore("@")
-        ?: "Student"
+    var currentUserId by remember { mutableStateOf("student_guest") }
+    var studentDisplayName by remember { mutableStateOf("Student") }
+
+    LaunchedEffect(Unit) {
+        val profile = com.medrussia.app.data.repository.AuthRepository().getCurrentProfile()
+        if (profile != null) {
+            currentUserId = profile.id
+            studentDisplayName = profile.name.ifBlank { profile.email.substringBefore("@") }
+        }
+    }
 
     // Tab 0: AI Doctor Message Thread
     val aiMessages = remember {
@@ -153,53 +156,67 @@ fun AiCounselorChatScreen(
             listState.animateScrollToItem(activeMessages.size - 1)
 
             if (selectedCounselorTab == 0) {
-                // AI Flow
+                // Real AI Counselor Flow via FastAPI Platform
                 isAiTyping = true
-                delay(900)
-                val aiResponse = generateAiCounselorResponse(textToSend)
-                activeMessages.add(aiResponse)
+                val chatHistory = aiMessages.dropLast(1).map { msg ->
+                    mapOf(
+                        "role" to if (msg.sender == ChatSender.USER) "user" else "assistant",
+                        "content" to msg.text
+                    )
+                }
+                val result = com.medrussia.app.data.remote.platform.repository.PlatformAiRepository().askCounselor(
+                    prompt = textToSend,
+                    chatHistory = chatHistory
+                )
                 isAiTyping = false
 
-                // Optionally save interaction to Supabase
-                if (currentUserId != "student_guest") {
-                    try {
-                        com.medrussia.app.data.repository.ChatRepository().sendMessage(
-                            com.medrussia.app.data.model.ChatMessageDto(
-                                id = "msg_${System.currentTimeMillis()}_u",
-                                senderId = currentUserId,
-                                receiverId = "ai_counselor",
-                                senderName = studentDisplayName,
-                                messageText = textToSend
-                            )
-                        )
-                    } catch (_: Exception) {}
+                if (result.isSuccess) {
+                    val aiResp = result.getOrThrow()
+                    val aiResponseMsg = ChatMessageUi(
+                        sender = ChatSender.AI_DOCTOR,
+                        text = aiResp.response
+                    )
+                    activeMessages.add(aiResponseMsg)
+                } else {
+                    val err = result.exceptionOrNull()?.message ?: "AI Counselor service is currently unreachable."
+                    val errorMsg = ChatMessageUi(
+                        sender = ChatSender.AI_DOCTOR,
+                        text = "⚠️ $err\n\nPlease check your internet connection or try again."
+                    )
+                    activeMessages.add(errorMsg)
                 }
             } else {
-                // Human Counselor Flow: Save to Supabase live
-                if (currentUserId != "student_guest") {
-                    try {
-                        com.medrussia.app.data.repository.ChatRepository().sendMessage(
-                            com.medrussia.app.data.model.ChatMessageDto(
-                                id = "msg_${System.currentTimeMillis()}_u",
-                                senderId = currentUserId,
-                                receiverId = "admin_counselor",
-                                senderName = studentDisplayName,
+                // Human Counselor Flow via Platform Chat API
+                isAiTyping = true
+                try {
+                    val chatRepo = com.medrussia.app.data.remote.platform.repository.PlatformChatRepository()
+                    val threadsResult = chatRepo.getMyThreads()
+                    val threadId = threadsResult.getOrNull()?.firstOrNull()?.id ?: run {
+                        val createResult = chatRepo.createThread(
+                            com.medrussia.app.data.remote.platform.model.CreateThreadDto(
+                                subject = "Admissions Inquiry for $studentDisplayName"
+                            )
+                        )
+                        createResult.getOrNull()?.id
+                    }
+
+                    if (threadId != null) {
+                        chatRepo.sendMessage(
+                            threadId = threadId,
+                            dto = com.medrussia.app.data.remote.platform.model.ChatMessageCreateDto(
                                 messageText = textToSend
                             )
                         )
-                    } catch (_: Exception) {}
-                }
+                    }
+                } catch (_: Exception) {}
 
-                isAiTyping = true
-                delay(1400)
                 val counselorResponse = ChatMessageUi(
                     sender = ChatSender.HUMAN_COUNSELOR,
-                    text = "Thank you for your message, $studentDisplayName. Your query has been logged to your admission profile. Our counselor desk will review your details and respond shortly."
+                    text = "Thank you $studentDisplayName. Your inquiry has been forwarded to Lead Counselor Amit Gurjar on the platform. We will respond shortly!"
                 )
                 activeMessages.add(counselorResponse)
                 isAiTyping = false
             }
-
             listState.animateScrollToItem(activeMessages.size - 1)
         }
     }
@@ -628,13 +645,13 @@ private fun ChatBubble(
 
                     // Embedded University Card Preview if present
                     if (message.embeddedUniversityId != null) {
-                        val uni = ALL_40_UNIVERSITIES.find { it.id == message.embeddedUniversityId } ?: ALL_40_UNIVERSITIES.first()
+                        val uniId = message.embeddedUniversityId
                         Spacer(modifier = Modifier.height(8.dp))
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { onUniversityClick(uni.id) },
+                                .clickable { onUniversityClick(uniId) },
                             shape = RoundedCornerShape(10.dp),
                             color = Color(0xFFF8FAFC),
                             border = BorderStroke(1.dp, BorderLight)
@@ -644,17 +661,18 @@ private fun ChatBubble(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                AsyncImage(
-                                    model = uni.imageUrl,
-                                    contentDescription = uni.name,
+                                Box(
                                     modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(6.dp)),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                )
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xFFEFF6FF)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(imageVector = Icons.Default.AccountBalance, contentDescription = null, tint = MedicalBlue, modifier = Modifier.size(20.dp))
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = uni.name, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Navy800, maxLines = 1)
-                                    Text(text = "₹${uni.annualTuitionRub} / yr • ${uni.city}", fontSize = 9.5.sp, color = MedRed, fontWeight = FontWeight.Bold)
+                                    Text(text = "View University Details", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Navy800, maxLines = 1)
+                                    Text(text = "Tap to view fees, eligibility & photos", fontSize = 9.5.sp, color = MedicalBlue, fontWeight = FontWeight.SemiBold)
                                 }
                                 Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
                             }
@@ -741,76 +759,6 @@ private fun AiTypingIndicatorBubble(isHuman: Boolean = false) {
                     modifier = Modifier.size(12.dp)
                 )
             }
-        }
-    }
-}
-
-/**
- * Knowledge Engine for Dr. MedRussia Conversational AI
- */
-private fun generateAiCounselorResponse(query: String): ChatMessageUi {
-    val lower = query.lowercase()
-
-    return when {
-        lower.contains("compare") || lower.contains("top 3") || lower.contains("top university") -> {
-            ChatMessageUi(
-                sender = ChatSender.AI_DOCTOR,
-                text = "Here are the Top 3 Medical Universities in Russia for Indian Students:\n\n1. 🥇 **Bashkir State Medical University (Ufa)**:\n• Tuition: ₹3,40,000 / yr | 1,500+ Indians\n• #1 FMGE Passing Rate & 100% Indian Food Mess\n\n2. 🥈 **Kazan Federal University (Kazan)**:\n• Tuition: ₹4,60,000 / yr | QS Top 400\n• 8,000 Hospital Beds & Robotic Surgical Simulators\n\n3. 🥉 **Sechenov First Moscow State University**:\n• Tuition: ₹7,80,000 / yr | Russia's #1 Medical School\n• Capital Moscow campus & European clinical prestige\n\nWould you like to calculate your 6-year total budget or view university details?",
-                embeddedUniversityId = "bashkir",
-                quickActionTitle = "Open Multi-University Compare",
-                quickActionType = "NAV_DETAIL"
-            )
-        }
-
-        lower.contains("nmc") || lower.contains("rule") || lower.contains("54") || lower.contains("valid") || lower.contains("gazette") -> {
-            ChatMessageUi(
-                sender = ChatSender.AI_DOCTOR,
-                text = "**NMC Foreign Medical Graduate (FMG) Regulations Explained:**\n\nAll 40 Russian universities in MedRussia comply 100% with the NMC Gazette:\n\n1. **Duration**: 54 Months Course + 12 Months Clinical Internship in the same university hospital.\n2. **Language**: 100% English Medium for the full 6 years.\n3. **Eligibility**: Min 50% in 12th PCB (40% for Reserved) + NEET Qualified.\n4. **License**: Grants official license to practice medicine (Physician of General Practice).\n\nWould you like me to check your academic eligibility right now?",
-                quickActionTitle = "Run AI Eligibility Check",
-                quickActionType = "NAV_ELIGIBILITY"
-            )
-        }
-
-        lower.contains("mess") || lower.contains("food") || lower.contains("indian") || lower.contains("bashkir") -> {
-            ChatMessageUi(
-                sender = ChatSender.AI_DOCTOR,
-                text = "**Indian Food & Campus Life in Bashkir State Medical:**\n\n• **3 Indian Messes on Campus**: Dedicated North & South Indian chefs providing breakfast, lunch, and dinner (Roti, Dal, Paneer, Biryani, Chai, Dosa).\n• **Heated Hostels**: 2-3 sharing furnished rooms with central radiator heating (24°C indoors year-round) & Wi-Fi.\n• **Indian Community**: Over 1,500 Indian medical students, senior student mentors, and Diwali/Holi celebrated with university management.",
-                embeddedUniversityId = "bashkir",
-                quickActionTitle = "View Bashkir Full Details",
-                quickActionType = "NAV_DETAIL"
-            )
-        }
-
-        lower.contains("cost") || lower.contains("budget") || lower.contains("fee") || lower.contains("lakh") -> {
-            ChatMessageUi(
-                sender = ChatSender.AI_DOCTOR,
-                text = "**6-Year Total MBBS Investment Breakdown (Average in Russia):**\n\n• **Annual Tuition**: ₹2.8L to ₹4.6L / yr\n• **Hostel & Central Heating**: ₹30,000 to ₹50,000 / yr\n• **Indian Food Mess**: ₹75,000 to ₹90,000 / yr\n• **Medical Insurance & Visa**: ₹20,000 / yr\n• **1st Year Admission & Flights**: ₹1,50,000 (One-Time)\n\n**Total 6-Year Package**: **₹21 Lakhs to ₹32 Lakhs Total** (compared to ₹85L+ in Indian Private Colleges, saving you over ₹55 Lakhs!).",
-                quickActionTitle = "Open 6-Year Budget Calculator",
-                quickActionType = "NAV_CALCULATOR"
-            )
-        }
-
-        lower.contains("climate") || lower.contains("winter") || lower.contains("cold") || lower.contains("temperature") -> {
-            ChatMessageUi(
-                sender = ChatSender.AI_DOCTOR,
-                text = "**Winter Climate & Heating Infrastructure:**\n\n• Winter in central Russia (Moscow, Kazan, Ufa) ranges from -5°C to -18°C from December to February.\n• **Central Thermal Heating System**: All university lecture halls, anatomy labs, hospital wards, and hostel rooms maintain a comfortable +22°C to +25°C indoors 24/7.\n• Students wear thermal layers and standard winter jackets outdoors. Public transport and metro are fully heated."
-            )
-        }
-
-        lower.contains("fmge") || lower.contains("next") || lower.contains("coaching") || lower.contains("exam") -> {
-            ChatMessageUi(
-                sender = ChatSender.AI_DOCTOR,
-                text = "**FMGE / NExT Preparation Support:**\n\n• Russian medical curriculum aligns directly with the Indian MBBS syllabus (Anatomy, Physiology, Pathology, Pharmacology, Medicine & Surgery).\n• **On-Campus NExT Coaching**: Indian faculties and online coaching platforms (Marrow/Prepladder integration) are active from 3rd year onwards.\n• Russian medical universities boast the highest passing percentages among all foreign destinations (35% to 46% vs 22% national average)."
-            )
-        }
-
-        else -> {
-            ChatMessageUi(
-                sender = ChatSender.AI_DOCTOR,
-                text = "Thank you for asking! As your AI Medical Counselor, I can confirm that for query '$query', all our partner universities adhere to 100% English medium training and NMC Gazette guidelines.\n\nWould you like me to evaluate your 12th marks & NEET score or calculate your personalized 6-year financial budget?",
-                quickActionTitle = "Calculate 6-Year Budget",
-                quickActionType = "NAV_CALCULATOR"
-            )
         }
     }
 }

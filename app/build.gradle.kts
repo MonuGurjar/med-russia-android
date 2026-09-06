@@ -21,9 +21,9 @@ val supabaseUrl = localProperties.getProperty("SUPABASE_URL")
 val supabaseAnonKey = localProperties.getProperty("SUPABASE_ANON_KEY") 
     ?: System.getenv("SUPABASE_ANON_KEY") 
     ?: ""
-val geminiApiKey = localProperties.getProperty("GEMINI_API_KEY") 
-    ?: System.getenv("GEMINI_API_KEY") 
-    ?: ""
+val platformApiUrl = localProperties.getProperty("PLATFORM_API_URL") 
+    ?: System.getenv("PLATFORM_API_URL") 
+    ?: "https://medrussia-platform.onrender.com"
 
 // 2. Read Keystore credentials from keystore.properties
 val keystoreProperties = Properties().apply {
@@ -49,7 +49,7 @@ android {
         // Expose credentials to BuildConfig safely
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
-        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
+        buildConfigField("String", "PLATFORM_API_URL", "\"$platformApiUrl\"")
     }
 
     signingConfigs {
@@ -130,4 +130,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     debugImplementation(libs.androidx.ui.tooling)
+
+    // Unit Testing
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")
 }

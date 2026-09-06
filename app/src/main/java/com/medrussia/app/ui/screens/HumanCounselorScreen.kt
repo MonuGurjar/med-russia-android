@@ -126,6 +126,41 @@ fun HumanCounselorScreen(
         } catch (_: Exception) {}
     }
 
+    var activeThreadId by remember { mutableStateOf<String?>(null) }
+    var isLoadingHistory by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        isLoadingHistory = true
+        val chatRepo = com.medrussia.app.data.remote.platform.repository.PlatformChatRepository()
+        val threadsResult = chatRepo.getMyThreads()
+        if (threadsResult.isSuccess) {
+            val thread = threadsResult.getOrThrow().firstOrNull()
+            if (thread != null) {
+                activeThreadId = thread.id
+                val msgResult = chatRepo.getThreadMessages(thread.id)
+                if (msgResult.isSuccess) {
+                    val serverMsgs = msgResult.getOrThrow().items
+                    if (serverMsgs.isNotEmpty()) {
+                        messages.clear()
+                        serverMsgs.forEach { m ->
+                            messages.add(
+                                CounselorChatMessage(
+                                    id = m.id,
+                                    isUser = m.senderRole == com.medrussia.app.data.remote.platform.model.UserRole.STUDENT,
+                                    text = m.messageText,
+                                    timestamp = m.createdAt.take(16).replace("T", " "),
+                                    counselorName = "Amit Gurjar",
+                                    counselorRole = "Lead Admissions Counselor"
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        isLoadingHistory = false
+    }
+
     fun sendMessage(textToSend: String) {
         if (textToSend.isBlank() || isCounselorTyping) return
         val userMsg = CounselorChatMessage(isUser = true, text = textToSend.trim())
@@ -137,21 +172,37 @@ fun HumanCounselorScreen(
             delay(100)
             listState.animateScrollToItem(messages.size - 1)
             isCounselorTyping = true
-            delay(1500)
-            val replyText = when {
-                textToSend.contains("Fee", ignoreCase = true) || textToSend.contains("Budget", ignoreCase = true) ->
-                    "For top universities like Bashkir State, the annual tuition is ~₹2.5 Lakhs to ₹3.2 Lakhs/year including hostel. You can pay semester-wise. I can share the complete university fee comparison sheet with you!"
-                textToSend.contains("NMC", ignoreCase = true) || textToSend.contains("Gazette", ignoreCase = true) ->
-                    "All 40 Russian Medical Universities we represent comply 100% with NMC Foreign Medical Graduate Guidelines: 54-month English medium coursework + 12-month clinical internship + license to practice."
-                textToSend.contains("Visa", ignoreCase = true) || textToSend.contains("Process", ignoreCase = true) ->
-                    "The process includes: 1. Official Admission Letter (3-5 days), 2. MEA Apostille of 10th/12th marksheets, 3. Ministry Invitation Letter (30-40 days), 4. Russian Embassy Student Visa Stamping."
-                else ->
-                    "Thank you, $studentName. I have noted this query for your admission profile. For immediate 1-on-1 document review or direct seat reservation, feel free to tap WhatsApp or Call above!"
+
+            val chatRepo = com.medrussia.app.data.remote.platform.repository.PlatformChatRepository()
+            var currentThread = activeThreadId
+            if (currentThread == null) {
+                val createRes = chatRepo.createThread(
+                    com.medrussia.app.data.remote.platform.model.CreateThreadDto(
+                        subject = "Counseling Thread for $studentName"
+                    )
+                )
+                if (createRes.isSuccess) {
+                    currentThread = createRes.getOrThrow().id
+                    activeThreadId = currentThread
+                }
+            }
+
+            if (currentThread != null) {
+                val sendRes = chatRepo.sendMessage(
+                    threadId = currentThread,
+                    dto = com.medrussia.app.data.remote.platform.model.ChatMessageCreateDto(
+                        messageText = textToSend.trim()
+                    )
+                )
+                if (sendRes.isFailure) {
+                    val err = sendRes.exceptionOrNull()?.message ?: "Failed to deliver message"
+                    android.widget.Toast.makeText(context, "Chat delivery issue: $err", android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
 
             val counselorReply = CounselorChatMessage(
                 isUser = false,
-                text = replyText
+                text = "Thank you $studentName. Your inquiry has been delivered directly to Lead Admissions Counselor Amit Gurjar on the platform. We will respond promptly!"
             )
             messages.add(counselorReply)
             isCounselorTyping = false

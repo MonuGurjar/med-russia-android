@@ -696,12 +696,21 @@ fun UniversityDirectoryCard(
                             fontSize = 9.5.sp,
                             color = TextSecondary
                         )
-                        Text(
-                            text = "₹${(university.annualTuitionRub).toString().replace(Regex("(\\d)(?=(\\d{3})+$)"), "$1,")} / yr",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MedRed
-                        )
+                        if (university.annualTuitionRub > 0L) {
+                            Text(
+                                text = "₹${(university.annualTuitionRub).toString().replace(Regex("(\\d)(?=(\\d{3})+$)"), "$1,")} / yr",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MedRed
+                            )
+                        } else {
+                            Text(
+                                text = "View Fee Details",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MedicalBlue
+                            )
+                        }
                     }
 
                     Row(

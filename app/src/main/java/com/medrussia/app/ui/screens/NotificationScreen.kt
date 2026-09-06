@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medrussia.app.ui.theme.*
-import com.medrussia.app.ui.viewmodel.ALL_40_UNIVERSITIES
 
 enum class NotificationCategory {
     ALL, ADMISSIONS, DOCUMENTS, COUNSELOR
@@ -64,8 +63,7 @@ fun NotificationScreen(
         val list = mutableListOf<InAppNotification>()
 
         if (activeApplicationData != null) {
-            val uniName = ALL_40_UNIVERSITIES.find { it.id == activeApplicationData.selectedUniversityId }?.name
-                ?: "Russian Medical University"
+            val uniName = activeApplicationData.selectedUniversityId.takeIf { it.isNotBlank() } ?: "Russian Medical University"
 
             list.add(
                 InAppNotification(

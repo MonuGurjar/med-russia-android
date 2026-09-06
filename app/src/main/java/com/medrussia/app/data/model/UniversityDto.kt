@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UniversityDto(
     val id: String,
+    val code: String? = null,
     val name: String,
     val city: String,
     @SerialName("annual_tuition_rub") val annualTuitionRub: Long = 0,

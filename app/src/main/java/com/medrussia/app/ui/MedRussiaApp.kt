@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.medrussia.app.ui.screens.*
 import com.medrussia.app.ui.theme.MedRussiaTheme
-import com.medrussia.app.ui.viewmodel.ALL_40_UNIVERSITIES
 import com.medrussia.app.ui.viewmodel.AuthViewModel
 
 enum class ScreenState(val depth: Int) {
@@ -88,7 +87,7 @@ fun MedRussiaApp(
     // Reactive sync: runs whenever user logs in, signs up, or user profile changes
     LaunchedEffect(currentUserProfile?.id, currentUserProfile?.email) {
         val profile = currentUserProfile
-        val userId = profile?.id ?: com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.id ?: ""
+        val userId = profile?.id ?: ""
         val appResult = com.medrussia.app.data.repository.ApplicationRepository().getStudentApplication(
             studentId = userId,
             studentEmail = profile?.email,
@@ -122,6 +121,9 @@ fun MedRussiaApp(
                 termsAccepted = true
             )
             selectedUniversityId = app.selectedUniversityId
+        } else {
+            hasActiveApplication = false
+            activeApplicationData = null
         }
     }
 
@@ -385,9 +387,9 @@ fun MedRussiaApp(
                         }
                     )
                     ScreenState.ADMISSION_TRACKER -> {
-                        val uniName = activeApplicationData?.let { app ->
-                            ALL_40_UNIVERSITIES.find { it.id == app.selectedUniversityId }?.name
-                        } ?: ALL_40_UNIVERSITIES.find { it.id == selectedUniversityId }?.name ?: "Bashkir State Medical University"
+                        val uniName = activeApplicationData?.selectedUniversityId?.takeIf { it.isNotBlank() }
+                            ?: selectedUniversityId.takeIf { it.isNotBlank() }
+                            ?: "Russian Medical University"
 
                         AdmissionTrackerScreen(
                             activeApplicationData = activeApplicationData,

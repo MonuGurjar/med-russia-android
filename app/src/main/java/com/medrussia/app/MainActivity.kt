@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.medrussia.app.data.remote.platform.TokenManager.getInstance(applicationContext)
         enableEdgeToEdge()
 
         val deepLinkData = intent?.data?.toString()

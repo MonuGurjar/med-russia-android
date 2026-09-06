@@ -108,7 +108,7 @@ fun DocVaultScreen(
     val kycDocuments = remember {
         mutableStateListOf(
             VaultDocumentItem(
-                id = "doc_10th",
+                id = "marksheet_10",
                 category = "Academic Credentials",
                 title = "10th Standard Marksheet & Certificate",
                 requirementNote = "Required for Date of Birth & Name verification under Russian Ministry",
@@ -116,7 +116,7 @@ fun DocVaultScreen(
                 status = DocStatus.PENDING
             ),
             VaultDocumentItem(
-                id = "doc_12th",
+                id = "marksheet_12",
                 category = "Academic Credentials",
                 title = "12th Standard Science Marksheet",
                 requirementNote = "Physics, Chemistry, Biology aggregate >= 50% (40% Reserved)",
@@ -124,7 +124,7 @@ fun DocVaultScreen(
                 status = DocStatus.PENDING
             ),
             VaultDocumentItem(
-                id = "doc_neet",
+                id = "neet_scorecard",
                 category = "Academic Credentials",
                 title = "NEET-UG Official Scorecard",
                 requirementNote = "NTA Scorecard showing Qualifying Percentile & Roll Number",
@@ -132,7 +132,7 @@ fun DocVaultScreen(
                 status = DocStatus.PENDING
             ),
             VaultDocumentItem(
-                id = "doc_passport",
+                id = "passport_front",
                 category = "Identity & Travel",
                 title = "Original Passport (First & Last Page)",
                 requirementNote = "Minimum 18 months validity remaining with at least 2 blank pages",
@@ -140,7 +140,7 @@ fun DocVaultScreen(
                 status = DocStatus.PENDING
             ),
             VaultDocumentItem(
-                id = "doc_caste",
+                id = "other",
                 category = "Identity & Travel",
                 title = "Central Category / Caste Certificate",
                 requirementNote = "Required for official NMC 40% PCB relaxation (OBC / SC / ST / EWS)",
@@ -148,7 +148,7 @@ fun DocVaultScreen(
                 status = DocStatus.PENDING
             ),
             VaultDocumentItem(
-                id = "doc_hiv",
+                id = "medical_fitness_certificate",
                 category = "Medical & Legal",
                 title = "HIV & Medical Fitness Certificate",
                 requirementNote = "Government hospital sealed HIV (AIDS) negative report within 30 days",
@@ -163,45 +163,60 @@ fun DocVaultScreen(
         mutableStateListOf<IssuedDocumentItem>()
     }
 
-    // Fetch existing documents from Supabase on start
-    LaunchedEffect(Unit) {
-        val currentUserId = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.id
-        if (currentUserId != null) {
-            val userDocs = com.medrussia.app.data.repository.DocumentVaultRepository().getUserDocuments(currentUserId).getOrDefault(emptyList())
+    suspend fun refreshDocuments(currentUserId: String) {
+        val userDocsResult = com.medrussia.app.data.repository.DocumentVaultRepository().getUserDocuments(currentUserId)
+        if (userDocsResult.isSuccess) {
+            val userDocs = userDocsResult.getOrThrow()
             userDocs.forEach { doc ->
                 val index = kycDocuments.indexOfFirst { it.id == doc.docType || it.id == "doc_${doc.docType}" || doc.docType.contains(it.id.removePrefix("doc_")) }
                 if (index != -1) {
                     val item = kycDocuments[index]
+                    val mappedStatus = when (doc.status) {
+                        "verified" -> DocStatus.VERIFIED
+                        "rejected", "expired" -> DocStatus.ACTION_REQUIRED
+                        "under_review" -> DocStatus.UNDER_REVIEW
+                        else -> DocStatus.PENDING
+                    }
                     kycDocuments[index] = item.copy(
-                        status = if (doc.status == "verified") DocStatus.VERIFIED else DocStatus.UNDER_REVIEW,
+                        status = mappedStatus,
                         fileName = doc.fileName,
                         fileSize = doc.fileSize ?: "Uploaded",
-                        uploadDate = "Uploaded",
+                        uploadDate = doc.createdAt ?: "Uploaded",
                         fileUrl = doc.fileUrl,
                         reviewerRemark = doc.reviewerRemarks
                     )
                 }
             }
+        }
 
-            val issued = com.medrussia.app.data.repository.DocumentVaultRepository().getIssuedDocuments(currentUserId).getOrDefault(emptyList())
-            if (issued.isNotEmpty()) {
-                issuedDocuments.clear()
-                issued.forEach { doc ->
-                    issuedDocuments.add(
-                        IssuedDocumentItem(
-                            id = doc.id,
-                            title = doc.fileName,
-                            issuingAuthority = doc.issuingAuthority ?: "MedRussia Admissions",
-                            refNumber = doc.refNumber ?: "REF-${doc.id.take(8)}",
-                            status = if (doc.status == "available") IssuedDocStatus.AVAILABLE else IssuedDocStatus.PROCESSING,
-                            fileName = doc.fileName,
-                            fileSize = doc.fileSize ?: "1.5 MB",
-                            issueDate = doc.createdAt ?: "Recent",
-                            description = doc.reviewerRemarks ?: "Official issued document."
-                        )
+        val issuedResult = com.medrussia.app.data.repository.DocumentVaultRepository().getIssuedDocuments(currentUserId)
+        if (issuedResult.isSuccess) {
+            val issued = issuedResult.getOrThrow()
+            issuedDocuments.clear()
+            issued.forEach { doc ->
+                issuedDocuments.add(
+                    IssuedDocumentItem(
+                        id = doc.id,
+                        title = doc.fileName,
+                        issuingAuthority = doc.issuingAuthority ?: "MedRussia Admissions",
+                        refNumber = doc.refNumber ?: "REF-${doc.id.take(8)}",
+                        status = if (doc.status == "available" || doc.status == "verified") IssuedDocStatus.AVAILABLE else IssuedDocStatus.PROCESSING,
+                        fileName = doc.fileName,
+                        fileSize = doc.fileSize ?: "1.5 MB",
+                        issueDate = doc.createdAt ?: "Recent",
+                        description = doc.reviewerRemarks ?: "Official issued document."
                     )
-                }
+                )
             }
+        }
+    }
+
+    // Fetch existing documents from Platform API on start
+    LaunchedEffect(Unit) {
+        val profile = com.medrussia.app.data.repository.AuthRepository().getCurrentProfile()
+        val currentUserId = profile?.id
+        if (currentUserId != null) {
+            refreshDocuments(currentUserId)
         }
     }
 
@@ -217,31 +232,42 @@ fun DocVaultScreen(
                 try {
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     if (bytes != null) {
-                        val currentUserId = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.id ?: "student_guest"
-                        com.medrussia.app.data.repository.DocumentVaultRepository().uploadKycDocument(
+                        val profile = com.medrussia.app.data.repository.AuthRepository().getCurrentProfile()
+                        val currentUserId = profile?.id ?: "student_guest"
+                        val uploadResult = com.medrussia.app.data.repository.DocumentVaultRepository().uploadKycDocument(
                             userId = currentUserId,
                             docType = docId,
                             fileName = fileDetails.first,
                             fileBytes = bytes,
                             fileSizeFormatted = fileDetails.second
                         )
+                        if (uploadResult.isSuccess) {
+                            val uploadedDoc = uploadResult.getOrThrow()
+                            val index = kycDocuments.indexOfFirst { it.id == docId }
+                            if (index != -1) {
+                                val item = kycDocuments[index]
+                                kycDocuments[index] = item.copy(
+                                    status = DocStatus.UNDER_REVIEW,
+                                    fileName = uploadedDoc.fileName,
+                                    fileSize = uploadedDoc.fileSize ?: fileDetails.second,
+                                    uploadDate = "Uploaded Just Now",
+                                    localUri = uri,
+                                    fileUrl = uploadedDoc.fileUrl,
+                                    reviewerRemark = "Document uploaded successfully and queued for registrar verification."
+                                )
+                            }
+                            refreshDocuments(currentUserId)
+                        } else {
+                            val err = uploadResult.exceptionOrNull()?.message ?: "Upload failed"
+                            android.widget.Toast.makeText(context, "Upload failed: $err", android.widget.Toast.LENGTH_LONG).show()
+                        }
                     }
-                } catch (_: Exception) {}
-
-                val index = kycDocuments.indexOfFirst { it.id == docId }
-                if (index != -1) {
-                    val item = kycDocuments[index]
-                    kycDocuments[index] = item.copy(
-                        status = DocStatus.UNDER_REVIEW,
-                        fileName = fileDetails.first,
-                        fileSize = fileDetails.second,
-                        uploadDate = "Uploaded Just Now",
-                        localUri = uri,
-                        reviewerRemark = "Document uploaded successfully and queued for registrar verification."
-                    )
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(context, "File read error: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+                } finally {
+                    uploadingDocId = null
+                    targetDocIdForUpload = null
                 }
-                uploadingDocId = null
-                targetDocIdForUpload = null
             }
         }
     }
@@ -832,8 +858,8 @@ fun DocVaultScreen(
         var cloudSignedUrl by remember(doc) { mutableStateOf<String?>(null) }
         LaunchedEffect(doc) {
             if (doc.localUri == null && !doc.fileUrl.isNullOrBlank()) {
-                val currentUserId = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.id
-                if (currentUserId != null) {
+                val isAuth = com.medrussia.app.data.remote.platform.TokenManager.getInstance(context).isAuthenticated.value
+                if (isAuth) {
                     cloudSignedUrl = com.medrussia.app.data.repository.DocumentVaultRepository()
                         .getSignedDocumentUrl(doc.fileUrl)
                         .getOrNull()

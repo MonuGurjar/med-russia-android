@@ -57,18 +57,20 @@ fun EligibilityCheckerScreen(
 ) {
     BackHandler { onNavigateBack() }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
     // UI Flow State
     var uiState by remember { mutableStateOf(AnalyzerUiState.FORM_INPUT) }
 
-    val authUser = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()
-    val initialName = authUser?.userMetadata?.get("full_name")?.toString()?.replace("\"", "")
-        ?: authUser?.email?.substringBefore("@")
-        ?: ""
-
     // User Form Inputs
-    var studentName by remember { mutableStateOf(initialName) }
+    var studentName by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        val profile = com.medrussia.app.data.repository.AuthRepository().getCurrentProfile()
+        if (profile != null && studentName.isBlank()) {
+            studentName = profile.name
+        }
+    }
     var category by remember { mutableStateOf("General / UR") } // "General / UR", "OBC / NCL", "SC / ST", "EWS", "PwD"
     var casteCertName by remember { mutableStateOf("") }
     var hasCasteCertificate by remember { mutableStateOf(false) }
@@ -91,42 +93,75 @@ fun EligibilityCheckerScreen(
     fun runEligibilityAnalysis() {
         coroutineScope.launch {
             uiState = AnalyzerUiState.ANALYZING
-            loadingMessage = "Analyzing profile with Gemini..."
+            loadingMessage = "Validating 12th PCB & Category under NMC regulations via Platform API..."
 
-            val input = StudentEligibilityInput(
-                studentName = studentName.ifBlank { "Candidate" },
-                category = category,
-                casteCertificateName = casteCertName,
-                hasCasteCertificate = hasCasteCertificate,
-                physicsMarks = pcbPhysics.toIntOrNull() ?: 0,
-                chemistryMarks = pcbChemistry.toIntOrNull() ?: 0,
-                biologyMarks = pcbBiology.toIntOrNull() ?: 0,
-                hasPassedEnglish = hasPassedEnglish,
-                neetStatus = neetStatus,
-                neetScore = neetScore.toIntOrNull() ?: 0,
-                neetYear = neetYear,
+            val inputDto = com.medrussia.app.data.remote.platform.model.EligibilityInputDto(
+                physicsMarks = pcbPhysics.toDoubleOrNull() ?: 0.0,
+                chemistryMarks = pcbChemistry.toDoubleOrNull() ?: 0.0,
+                biologyMarks = pcbBiology.toDoubleOrNull() ?: 0.0,
+                englishPassed = hasPassedEnglish,
                 studentAge = studentAge,
-                targetBudget = targetBudget
+                category = when {
+                    category.contains("OBC", ignoreCase = true) -> "OBC"
+                    category.contains("SC", ignoreCase = true) -> "SC"
+                    category.contains("ST", ignoreCase = true) -> "ST"
+                    category.contains("EWS", ignoreCase = true) -> "EWS"
+                    else -> "GENERAL"
+                },
+                neetStatus = when {
+                    neetStatus.contains("Appearing", ignoreCase = true) -> "APPEARING"
+                    neetScore.toIntOrNull() != null && (neetScore.toIntOrNull() ?: 0) > 0 -> "QUALIFIED"
+                    else -> "QUALIFIED"
+                },
+                neetScore = neetScore.toIntOrNull()
             )
 
-            loadingMessage = "Validating 12th PCB & Category under NMC regulations..."
-            val result = GeminiAiService.analyzeProfileWithGemini(input)
-            aiReport = result
-            uiState = AnalyzerUiState.REPORT_RESULT
+            val result = com.medrussia.app.data.remote.platform.repository.PlatformEligibilityRepository().evaluateEligibility(inputDto)
+            if (result.isSuccess) {
+                val report = result.getOrThrow()
+                // Convert platform report to UI presentation model
+                val mappedUiReport = AiEligibilityReport(
+                    isNmcCompliant = report.isEligible,
+                    isProvisional = report.isProvisional,
+                    verdictTitle = if (report.isEligible) "ELIGIBLE FOR ADMISSION" else if (report.isProvisional) "PROVISIONAL ELIGIBILITY" else "INELIGIBLE FOR ADMISSION",
+                    verdictSubtitle = report.summary,
+                    aiAdmissionProbability = if (report.isEligible) 96 else if (report.isProvisional) 75 else 0,
+                    pcbAggregatePercentage = report.pcbPercentage.toFloat(),
+                    minPcbRequired = report.pcbCutoffRequired.toFloat(),
+                    neetCutoff = if (inputDto.category == "GENERAL") 137 else 107,
+                    executiveSummary = report.summary,
+                    academicAssessment = "PCB Score: ${report.pcbPercentage}% (Required: ${report.pcbCutoffRequired}%). English Passed: ${report.englishPassed}. Age Criteria (>=17 yrs): ${report.agePassed}.",
+                    casteVerificationNote = if (inputDto.category != "GENERAL") "${inputDto.category} reservation threshold applied (${report.pcbCutoffRequired}% minimum)." else "General category 50% PCB requirement applied.",
+                    strengths = report.recommendations ?: listOf("NMC FMGL 2021 Compliant", "English medium training verified"),
+                    risksOrAdvisories = report.warnings ?: emptyList(),
+                    strategicRoadmap = listOf(
+                        "1. Submit official application form & KYC documents",
+                        "2. Receive official University Admission Letter (3-5 days)",
+                        "3. MEA Apostille & Ministry Invitation Letter release",
+                        "4. Russian Embassy Student Visa Stamping"
+                    ),
+                    recommendedUniversities = emptyList()
+                )
+                aiReport = mappedUiReport
+                uiState = AnalyzerUiState.REPORT_RESULT
+            } else {
+                val err = result.exceptionOrNull()?.message ?: "Failed to evaluate eligibility"
+                android.widget.Toast.makeText(context, "Eligibility check failed: $err", android.widget.Toast.LENGTH_LONG).show()
+                uiState = AnalyzerUiState.FORM_INPUT
+            }
 
-            // Sync user marks and budget preferences to Supabase
-            if (authUser != null) {
-                try {
-                    val updatedProfile = com.medrussia.app.data.model.UserProfileDto(
-                        id = authUser.id,
-                        email = authUser.email ?: "",
-                        name = studentName.ifBlank { "Student" },
+            // Sync user marks and budget preferences to Platform API if authenticated
+            try {
+                val profile = com.medrussia.app.data.repository.AuthRepository().getCurrentProfile()
+                if (profile != null) {
+                    val updatedProfile = profile.copy(
+                        name = studentName.ifBlank { profile.name },
                         neetScore = neetScore.toIntOrNull(),
                         budget = targetBudget
                     )
                     com.medrussia.app.data.repository.AuthRepository().updateProfile(updatedProfile)
-                } catch (_: Exception) {}
-            }
+                }
+            } catch (_: Exception) {}
         }
     }
 

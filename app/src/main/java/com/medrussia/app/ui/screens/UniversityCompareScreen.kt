@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.medrussia.app.data.model.UniversityDto
 import com.medrussia.app.ui.theme.*
-import com.medrussia.app.ui.viewmodel.ALL_40_UNIVERSITIES
 import com.medrussia.app.ui.viewmodel.UniversityViewModel
+import com.medrussia.app.ui.viewmodel.UniversityUiState
 
 /**
  * SCREEN 11 — MULTI-UNIVERSITY COMPARE MATRIX SCREEN
@@ -46,6 +46,11 @@ fun UniversityCompareScreen(
     onApplyUniversity: (UniversityDto) -> Unit = {}
 ) {
     BackHandler { onNavigateBack() }
+    val uniState by viewModel.uiState.collectAsState()
+    val universities = when (val state = uniState) {
+        is UniversityUiState.Success -> state.universities
+        else -> emptyList()
+    }
 
     var comparedIds by remember {
         mutableStateOf(
@@ -54,7 +59,15 @@ fun UniversityCompareScreen(
         )
     }
 
-    val comparedUniversities = comparedIds.map { viewModel.getUniversityById(it) }
+    LaunchedEffect(comparedIds) {
+        comparedIds.forEach { id ->
+            viewModel.getUniversityDetails(id)
+        }
+    }
+
+    val comparedUniversities = comparedIds.mapNotNull { id ->
+        viewModel.getUniversityById(id) ?: universities.find { it.id == id || it.code?.equals(id, ignoreCase = true) == true }
+    }
 
     val horizontalScrollState = rememberScrollState()
     val verticalScrollState = rememberScrollState()
@@ -81,16 +94,16 @@ fun UniversityCompareScreen(
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = "${comparedUniversities.size} of 4",
-                                    fontSize = 9.sp,
+                                    text = "${comparedIds.size}/4",
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = SurfaceWhite
                                 )
                             }
                         }
                         Text(
-                            text = "Side-by-side fee, NMC approval & clinical matrix",
-                            fontSize = 10.5.sp,
+                            text = "Side-by-side metric comparison",
+                            fontSize = 11.sp,
                             color = TextSecondary
                         )
                     }
@@ -109,7 +122,7 @@ fun UniversityCompareScreen(
                         TextButton(
                             onClick = {
                                 // Add next available university
-                                val available = ALL_40_UNIVERSITIES.firstOrNull { !comparedIds.contains(it.id) }
+                                val available = universities.firstOrNull { !comparedIds.contains(it.id) }
                                 if (available != null) {
                                     comparedIds = comparedIds + available.id
                                 }

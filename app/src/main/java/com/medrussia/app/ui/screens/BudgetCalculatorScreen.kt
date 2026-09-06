@@ -29,9 +29,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medrussia.app.data.model.UniversityDto
+import com.medrussia.app.data.remote.platform.model.BudgetEstimateRequest
+import com.medrussia.app.data.remote.platform.model.BudgetEstimateResponse
+import com.medrussia.app.data.remote.platform.repository.PlatformCalculatorRepository
+import com.medrussia.app.data.repository.UniversityRepository
 import com.medrussia.app.ui.theme.*
-import com.medrussia.app.ui.viewmodel.ALL_40_UNIVERSITIES
 import com.medrussia.app.ui.viewmodel.UniversityViewModel
+import com.medrussia.app.ui.viewmodel.UniversityUiState
 import kotlin.math.roundToLong
 
 enum class MealPlan(val label: String, val annualCostInr: Long, val desc: String) {
@@ -47,12 +51,11 @@ enum class LivingTier(val label: String, val monthlyInr: Long, val desc: String)
 
 /**
  * SCREEN 12 — PROFESSIONAL 6-YEAR MBBS BUDGET CALCULATOR
- * - University selector with instant search & popular university chips
- * - Real-time itemized cost breakdown (Tuition, Hostel, Mess, Insurance, 1st Year Package, Personal Expenses)
- * - Professional segmented option pills instead of messy sliders
- * - Live currency toggle (INR ₹ <-> RUB ₽)
- * - Year-by-Year 6-Year Financial Schedule
- * - Comparison indicator against Indian Private Medical Colleges (85L+ savings)
+ * - Real-time itemized cost breakdown from FastAPI Platform Calculator API
+ * - Professional segmented option pills
+ * - Live currency toggle (INR ₹ <-> RUB ₽) using platform hedged Forex rates
+ * - Year-by-Year 6-Year Financial Schedule from server
+ * - Savings comparison calculated by platform engine
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,33 +70,69 @@ fun BudgetCalculatorScreen(
     }
 
     val focusManager = LocalFocusManager.current
+    val uniState by viewModel.uiState.collectAsState()
+    val universities = when (val state = uniState) {
+        is UniversityUiState.Success -> state.universities
+        else -> emptyList()
+    }
 
     var selectedUniId by remember { mutableStateOf(initialUniversityId) }
-    val selectedUni = viewModel.getUniversityById(selectedUniId)
+    val selectedUni = remember(universities, selectedUniId) {
+        universities.find { it.id.equals(selectedUniId, ignoreCase = true) || it.code.equals(selectedUniId, ignoreCase = true) }
+            ?: universities.firstOrNull()
+            ?: UniversityDto(id = selectedUniId, name = "Medical University", city = "Russia")
+    }
 
     var searchQuery by remember { mutableStateOf("") }
     var showSuggestions by remember { mutableStateOf(false) }
 
     // Currency toggle
     var isCurrencyInr by remember { mutableStateOf(true) }
-    val rubToInrRate = 0.95 // 1 RUB = 0.95 INR approx
 
-    // Segmented option states (clean, professional choices)
+    // Segmented option states
     var selectedMealPlan by remember { mutableStateOf(MealPlan.INDIAN_MESS) }
     var selectedLivingTier by remember { mutableStateOf(LivingTier.STANDARD) }
 
-    // Cost parameters
-    val annualTuitionInr = selectedUni.annualTuitionRub.toLong()
-    val annualHostelInr = selectedUni.annualHostelRub.toLong()
-    val annualMessInr = selectedMealPlan.annualCostInr
-    val annualInsuranceInr = 20000L
-    val oneTimeFirstYearInr = 150000L
-    val annualPocketMoneyInr = selectedLivingTier.monthlyInr * 12
+    // Server-backed calculation state
+    var budgetEstimate by remember { mutableStateOf<BudgetEstimateResponse?>(null) }
+    var isCalculating by remember { mutableStateOf(false) }
+    var calculationError by remember { mutableStateOf<String?>(null) }
+
+    // Trigger calculation when inputs or university changes
+    LaunchedEffect(selectedUni.id, selectedMealPlan, selectedLivingTier) {
+        if (selectedUni.id.isNotBlank()) {
+            isCalculating = true
+            calculationError = null
+            val mealPlanCode = when (selectedMealPlan) {
+                MealPlan.INDIAN_MESS -> "INDIAN_MESS"
+                MealPlan.SELF_COOKING -> "SELF_COOKING"
+            }
+            val livingTierCode = when (selectedLivingTier) {
+                LivingTier.ECONOMY -> "ECONOMY"
+                LivingTier.STANDARD -> "STANDARD"
+                LivingTier.COMFORT -> "COMFORT"
+            }
+            val req = BudgetEstimateRequest(
+                universityId = selectedUni.id,
+                mealPlan = mealPlanCode,
+                livingTier = livingTierCode,
+                includeFlightBudget = true
+            )
+            val res = PlatformCalculatorRepository().estimateBudget(req)
+            if (res.isSuccess) {
+                budgetEstimate = res.getOrThrow()
+                calculationError = null
+            } else {
+                calculationError = res.exceptionOrNull()?.message ?: "Failed to calculate budget from platform"
+            }
+            isCalculating = false
+        }
+    }
 
     // Matching suggestions for search
-    val matchingUniversities = remember(searchQuery) {
+    val matchingUniversities = remember(searchQuery, universities) {
         if (searchQuery.isNotBlank()) {
-            ALL_40_UNIVERSITIES.filter { uni ->
+            universities.filter { uni ->
                 uni.name.contains(searchQuery, ignoreCase = true) ||
                 uni.city.contains(searchQuery, ignoreCase = true)
             }.take(5)
@@ -102,15 +141,23 @@ fun BudgetCalculatorScreen(
         }
     }
 
-    // Totals calculations
-    val annualLivingTotal = annualHostelInr + annualMessInr + annualInsuranceInr + annualPocketMoneyInr
-    val year1Total = annualTuitionInr + annualLivingTotal + oneTimeFirstYearInr
-    val years2to6Annual = annualTuitionInr + annualLivingTotal
-    val total6YearsInr = year1Total + (years2to6Annual * 5)
-    val total6YearsRub = (total6YearsInr / rubToInrRate).roundToLong()
+    // Server-calculated totals
+    val estimate = budgetEstimate
+    val total6YearsInr = estimate?.total6YearInr?.roundToLong() ?: 0L
+    val total6YearsRub = estimate?.total6YearRub?.roundToLong() ?: 0L
+    val savingsInr = estimate?.savingsVsIndianPrivateInr?.roundToLong() ?: 0L
+    val hedgedRate = estimate?.hedgedForexRate ?: 1.0
 
-    val indianPrivateCostInr = 8500000L // Approx 85 Lakhs in India
-    val savingsInr = (indianPrivateCostInr - total6YearsInr).coerceAtLeast(0L)
+    val year1Breakdown = estimate?.annualBreakdown?.firstOrNull()
+    val year1Total = year1Breakdown?.totalYearInr?.roundToLong() ?: 0L
+    val years2to6Annual = estimate?.annualBreakdown?.drop(1)?.firstOrNull()?.totalYearInr?.roundToLong() ?: 0L
+
+    val annualTuitionInr = year1Breakdown?.tuitionFee?.roundToLong() ?: selectedUni.annualTuitionRub
+    val annualHostelInr = year1Breakdown?.hostelFee?.roundToLong() ?: selectedUni.annualHostelRub
+    val annualMessInr = year1Breakdown?.messFee?.roundToLong() ?: selectedMealPlan.annualCostInr
+    val annualPocketMoneyInr = year1Breakdown?.livingStipend?.roundToLong() ?: (selectedLivingTier.monthlyInr * 12)
+    val annualInsuranceInr = year1Breakdown?.insuranceAndVisa?.roundToLong() ?: 20000L
+    val oneTimeFirstYearInr = year1Breakdown?.oneTimeCharges?.roundToLong() ?: 150000L
 
     val scrollState = rememberScrollState()
 
@@ -118,7 +165,8 @@ fun BudgetCalculatorScreen(
         return if (isCurrencyInr) {
             "₹" + String.format("%,d", amountInr)
         } else {
-            "₽" + String.format("%,d", (amountInr / rubToInrRate).roundToLong())
+            val rub = if (hedgedRate > 0) (amountInr / hedgedRate).roundToLong() else amountInr
+            "₽" + String.format("%,d", rub)
         }
     }
 

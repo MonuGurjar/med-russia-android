@@ -17,4 +17,5 @@ keystore.properties
 app/build/
 app/release/
 *.apk
+!apks/*.apk
 *.aab

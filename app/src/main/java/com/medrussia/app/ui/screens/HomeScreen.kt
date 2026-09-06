@@ -42,7 +42,7 @@ import androidx.core.view.WindowCompat
 import coil.compose.AsyncImage
 import com.medrussia.app.R
 import com.medrussia.app.ui.theme.*
-import com.medrussia.app.ui.viewmodel.ALL_40_UNIVERSITIES
+import com.medrussia.app.ui.viewmodel.UniversityViewModel
 
 data class FeaturedUniversity(
     val id: String,
@@ -402,6 +402,7 @@ fun HomeScreen(
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToApplyForm: (String) -> Unit = {},
     onNavigateToTracker: () -> Unit = {},
+    universityViewModel: UniversityViewModel = remember { UniversityViewModel() },
     onLogout: () -> Unit = {}
 ) {
     val view = LocalView.current
@@ -420,6 +421,13 @@ fun HomeScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showProfileSheet by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
+
+    val uniState by universityViewModel.uiState.collectAsState()
+    LaunchedEffect(Unit) {
+        if (uniState !is com.medrussia.app.ui.viewmodel.UniversityUiState.Success) {
+            universityViewModel.fetchUniversities()
+        }
+    }
 
     val quickActions = listOf(
         QuickActionItem("Universities", "", Icons.Default.School, MedicalBlue, MedicalBlueLight),
@@ -874,7 +882,7 @@ fun HomeScreen(
                                 )
 
                                 val selectedUniName = activeApplicationData?.let { app ->
-                                    ALL_40_UNIVERSITIES.find { it.id.equals(app.selectedUniversityId, ignoreCase = true) }?.name
+                                    universityViewModel.getUniversityById(app.selectedUniversityId)?.name ?: app.selectedUniversityId
                                 } ?: "Russian Medical University"
 
                                 Text(
@@ -1140,8 +1148,28 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        FEATURED_UNIVERSITIES.forEach { uni ->
-                            UniversityTileItem(uni = uni, onClick = { onUniversityClick(uni.id) })
+                        val liveList = (uniState as? com.medrussia.app.ui.viewmodel.UniversityUiState.Success)?.universities?.take(5) ?: emptyList()
+                        if (liveList.isNotEmpty()) {
+                            liveList.forEach { uni ->
+                                UniversityTileItem(
+                                    uni = FeaturedUniversity(
+                                        id = uni.id,
+                                        name = uni.name,
+                                        city = uni.city,
+                                        feeRub = uni.annualTuitionRub,
+                                        rating = 4.8,
+                                        establishedYear = uni.establishedYear ?: 1930,
+                                        isNmcApproved = uni.isNmcRecognized,
+                                        hasIndianMess = uni.hasIndianMess,
+                                        imageUrl = uni.imageUrl ?: "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800&auto=format&fit=crop&q=80"
+                                    ),
+                                    onClick = { onUniversityClick(uni.id) }
+                                )
+                            }
+                        } else {
+                            FEATURED_UNIVERSITIES.forEach { uni ->
+                                UniversityTileItem(uni = uni, onClick = { onUniversityClick(uni.id) })
+                            }
                         }
                     }
                 }

@@ -582,9 +582,9 @@ class UniversityViewModel(
     private val repository: UniversityRepository = UniversityRepository()
 ) : ViewModel() {
 
-    private var allUniversities: List<UniversityDto> = ALL_40_UNIVERSITIES
+    private var allUniversities: List<UniversityDto> = emptyList()
 
-    private val _uiState = MutableStateFlow<UniversityUiState>(UniversityUiState.Success(ALL_40_UNIVERSITIES))
+    private val _uiState = MutableStateFlow<UniversityUiState>(UniversityUiState.Loading)
     val uiState: StateFlow<UniversityUiState> = _uiState.asStateFlow()
 
     // Filter & Search State
@@ -600,18 +600,16 @@ class UniversityViewModel(
     }
 
     fun fetchUniversities() {
+        _uiState.value = UniversityUiState.Loading
         viewModelScope.launch {
             val result = repository.getUniversities()
             result.fold(
                 onSuccess = { list ->
-                    if (list.isNotEmpty()) {
-                        allUniversities = list
-                        applyFilters()
-                    }
-                },
-                onFailure = {
-                    // Retain the preloaded ALL_40_UNIVERSITIES
+                    allUniversities = list
                     applyFilters()
+                },
+                onFailure = { error ->
+                    _uiState.value = UniversityUiState.Error(error.message ?: "Failed to fetch universities from platform")
                 }
             )
         }
@@ -677,9 +675,18 @@ class UniversityViewModel(
         _uiState.value = UniversityUiState.Success(filtered)
     }
 
-    fun getUniversityById(id: String): UniversityDto {
-        return allUniversities.find { it.id == id } 
-            ?: ALL_40_UNIVERSITIES.find { it.id == id }
-            ?: ALL_40_UNIVERSITIES.first()
+    suspend fun getUniversityDetails(id: String): Result<UniversityDto> {
+        val result = repository.getUniversityById(id)
+        if (result.isSuccess) {
+            val detailDto = result.getOrThrow()
+            allUniversities = allUniversities.map {
+                if (it.id.equals(id, ignoreCase = true) || it.code?.equals(id, ignoreCase = true) == true) detailDto else it
+            }
+        }
+        return result
+    }
+
+    fun getUniversityById(id: String): UniversityDto? {
+        return allUniversities.find { it.id.equals(id, ignoreCase = true) || it.code?.equals(id, ignoreCase = true) == true }
     }
 }

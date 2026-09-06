@@ -25,8 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.medrussia.app.data.model.UniversityDto
 import com.medrussia.app.ui.theme.*
-import com.medrussia.app.ui.viewmodel.ALL_40_UNIVERSITIES
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -54,6 +54,16 @@ data class AdmissionApplicationData(
     val termsAccepted: Boolean = false
 ) {
     val formattedDob: String get() = "$dobDay $dobMonth $dobYear"
+    val isoDob: String get() {
+        val monthMap = mapOf(
+            "Jan" to "01", "Feb" to "02", "Mar" to "03", "Apr" to "04",
+            "May" to "05", "Jun" to "06", "Jul" to "07", "Aug" to "08",
+            "Sep" to "09", "Oct" to "10", "Nov" to "11", "Dec" to "12"
+        )
+        val monthNum = monthMap[dobMonth] ?: (dobMonth.toIntOrNull()?.toString()?.padStart(2, '0') ?: "01")
+        val dayNum = dobDay.padStart(2, '0')
+        return "$dobYear-$monthNum-$dayNum"
+    }
 }
 
 val DAYS_LIST = (1..31).map { it.toString().padStart(2, '0') }
@@ -91,11 +101,7 @@ fun AdmissionFormScreen(
     val coroutineScope = rememberCoroutineScope()
     var currentStep by remember { mutableIntStateOf(1) }
     var isSubmitting by remember { mutableStateOf(false) }
-
-    val authUser = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()
-    val prefillName = authUser?.userMetadata?.get("full_name")?.toString()?.replace("\"", "") ?: ""
-    val prefillEmail = authUser?.email ?: ""
-    val prefillPhone = authUser?.phone ?: ""
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var formData by remember {
         mutableStateOf(
@@ -104,14 +110,14 @@ fun AdmissionFormScreen(
                 if (cached != null) {
                     val dobParts = cached.dob.split(" ")
                     AdmissionApplicationData(
-                        studentName = cached.studentName.ifBlank { prefillName },
+                        studentName = cached.studentName,
                         dobDay = dobParts.getOrNull(0) ?: "15",
                         dobMonth = dobParts.getOrNull(1) ?: "Aug",
                         dobYear = dobParts.getOrNull(2) ?: "2007",
                         gender = cached.gender.ifBlank { "Male" },
-                        phone = cached.phone.ifBlank { prefillPhone },
-                        whatsapp = cached.whatsapp.ifBlank { cached.phone.ifBlank { prefillPhone } },
-                        email = cached.email.ifBlank { prefillEmail },
+                        phone = cached.phone,
+                        whatsapp = cached.whatsapp.ifBlank { cached.phone },
+                        email = cached.email,
                         guardianName = cached.guardianName,
                         guardianPhone = cached.guardianPhone,
                         cityState = cached.cityState,
@@ -128,10 +134,6 @@ fun AdmissionFormScreen(
                     )
                 } else {
                     AdmissionApplicationData(
-                        studentName = prefillName,
-                        email = prefillEmail,
-                        phone = prefillPhone,
-                        whatsapp = prefillPhone,
                         selectedUniversityId = initialUniversityId
                     )
                 }
@@ -139,10 +141,45 @@ fun AdmissionFormScreen(
         )
     }
 
+    LaunchedEffect(Unit) {
+        val profile = com.medrussia.app.data.repository.AuthRepository().getCurrentProfile()
+        if (profile != null) {
+            formData = formData.copy(
+                studentName = formData.studentName.ifBlank { profile.name },
+                email = formData.email.ifBlank { profile.email },
+                phone = formData.phone.ifBlank { profile.phone ?: "" },
+                whatsapp = formData.whatsapp.ifBlank { profile.phone ?: "" }
+            )
+        }
+    }
+
     var universitySearchQuery by remember { mutableStateOf("") }
     var showAllUniversitiesDialog by remember { mutableStateOf(false) }
+    var availableUniversities by remember { mutableStateOf<List<UniversityDto>>(emptyList()) }
 
-    val selectedUni = ALL_40_UNIVERSITIES.find { it.id == formData.selectedUniversityId } ?: ALL_40_UNIVERSITIES.first()
+    LaunchedEffect(Unit) {
+        val res = com.medrussia.app.data.repository.UniversityRepository().getUniversities()
+        if (res.isSuccess) {
+            val list = res.getOrThrow()
+            availableUniversities = list
+            val matched = list.find {
+                it.id.equals(formData.selectedUniversityId, ignoreCase = true) ||
+                it.code?.equals(formData.selectedUniversityId, ignoreCase = true) == true ||
+                it.name.contains(formData.selectedUniversityId, ignoreCase = true)
+            } ?: list.firstOrNull()
+            if (matched != null && formData.selectedUniversityId != matched.id) {
+                formData = formData.copy(selectedUniversityId = matched.id)
+            }
+        }
+    }
+
+    val selectedUni = remember(availableUniversities, formData.selectedUniversityId) {
+        availableUniversities.find {
+            it.id.equals(formData.selectedUniversityId, ignoreCase = true) ||
+            it.code?.equals(formData.selectedUniversityId, ignoreCase = true) == true
+        } ?: availableUniversities.firstOrNull()
+          ?: UniversityDto(id = formData.selectedUniversityId, name = "Medical University", city = "Russia")
+    }
 
     Scaffold(
         topBar = {
@@ -212,13 +249,27 @@ fun AdmissionFormScreen(
                             } else {
                                 coroutineScope.launch {
                                     isSubmitting = true
+                                    errorMessage = null
                                     try {
-                                        val currentUserId = com.medrussia.app.data.remote.SupabaseClientProvider.auth.currentUserOrNull()?.id ?: "student_${System.currentTimeMillis()}"
+                                        val profile = com.medrussia.app.data.repository.AuthRepository().getCurrentProfile()
+                                        val currentUserId = profile?.id ?: "student_${System.currentTimeMillis()}"
+
+                                        // Resolve actual UUID from catalog
+                                        val resolvedUniId = if (availableUniversities.isNotEmpty()) {
+                                            val matched = availableUniversities.find {
+                                                it.id.equals(formData.selectedUniversityId, ignoreCase = true) ||
+                                                it.code?.equals(formData.selectedUniversityId, ignoreCase = true) == true
+                                            } ?: availableUniversities.first()
+                                            matched.id
+                                        } else {
+                                            formData.selectedUniversityId
+                                        }
+
                                         val appDto = com.medrussia.app.data.model.ApplicationDto(
                                             id = "app_${System.currentTimeMillis()}",
                                             studentId = currentUserId,
                                             studentName = formData.studentName.ifBlank { "Applicant" },
-                                            dob = formData.formattedDob,
+                                            dob = formData.isoDob,
                                             gender = formData.gender,
                                             phone = formData.phone,
                                             whatsapp = formData.whatsapp,
@@ -231,7 +282,7 @@ fun AdmissionFormScreen(
                                             neetStatus = formData.neetStatus,
                                             neetScore = formData.neetScore,
                                             category = formData.category,
-                                            selectedUniversityId = formData.selectedUniversityId,
+                                            selectedUniversityId = resolvedUniId,
                                             intakeBatch = formData.intakeBatch,
                                             hostelSharing = formData.hostelSharing,
                                             indianMess = formData.indianMessOptIn,
@@ -239,10 +290,18 @@ fun AdmissionFormScreen(
                                             currentStep = 1,
                                             stepTitle = "Application Dossier Submitted & Under Review"
                                         )
-                                        com.medrussia.app.data.repository.ApplicationRepository().submitApplication(appDto, context)
-                                    } catch (_: Exception) {}
-                                    isSubmitting = false
-                                    onSubmitSuccess(formData)
+                                        val submitResult = com.medrussia.app.data.repository.ApplicationRepository().submitApplication(appDto, context)
+                                        if (submitResult.isSuccess) {
+                                            onSubmitSuccess(formData.copy(selectedUniversityId = resolvedUniId))
+                                        } else {
+                                            val ex = submitResult.exceptionOrNull()
+                                            errorMessage = ex?.message ?: "Failed to submit admission application to platform."
+                                        }
+                                    } catch (e: Exception) {
+                                        errorMessage = e.message ?: "An unexpected error occurred during submission."
+                                    } finally {
+                                        isSubmitting = false
+                                    }
                                 }
                             }
                         },
@@ -282,6 +341,37 @@ fun AdmissionFormScreen(
             // Step Progress Indicator
             item {
                 StepIndicatorHeader(currentStep = currentStep)
+            }
+
+            if (errorMessage != null) {
+                item {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp)),
+                        color = Color(0xFFFEF2F2),
+                        border = BorderStroke(1.dp, Color(0xFFF87171))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ErrorOutline,
+                                contentDescription = "Error",
+                                tint = Color(0xFFDC2626),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = errorMessage ?: "",
+                                fontSize = 12.sp,
+                                color = Color(0xFF991B1B),
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
             }
 
             when (currentStep) {
@@ -511,26 +601,23 @@ fun AdmissionFormScreen(
                                     .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                listOf(
-                                    "bashkir" to "Bashkir State Med",
-                                    "kazan" to "Kazan Federal",
-                                    "sechenov" to "Sechenov Moscow",
-                                    "crimea" to "Crimea Federal",
-                                    "volgograd" to "Volgograd State",
-                                    "orel" to "Orel State",
-                                    "kursk" to "Kursk State"
-                                ).forEach { (id, name) ->
-                                    val isSelected = formData.selectedUniversityId == id
+                                val popularList = if (availableUniversities.isNotEmpty()) availableUniversities.take(7) else emptyList()
+                                popularList.forEach { uni ->
+                                    val isSelected = formData.selectedUniversityId == uni.id
                                     Surface(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable { formData = formData.copy(selectedUniversityId = id) },
+                                            .clickable { formData = formData.copy(selectedUniversityId = uni.id) },
                                         color = if (isSelected) Navy800 else SurfaceWhite,
                                         border = BorderStroke(1.5.dp, if (isSelected) Navy800 else BorderLight),
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
+                                        val shortTitle = uni.name.replace(" State Medical University", " Med")
+                                            .replace(" State University", "")
+                                            .replace(" Federal University", "")
+                                            .take(18)
                                         Text(
-                                            text = name,
+                                            text = shortTitle,
                                             fontSize = 11.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             color = if (isSelected) SurfaceWhite else Navy800,
@@ -552,7 +639,7 @@ fun AdmissionFormScreen(
                                 Icon(imageVector = Icons.Default.List, contentDescription = null, tint = SurfaceWhite, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Browse All 40 Universities (${ALL_40_UNIVERSITIES.size}) 🏛️",
+                                    text = "Browse Russian Universities (${availableUniversities.size}) 🏛️",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = SurfaceWhite
@@ -718,9 +805,9 @@ fun AdmissionFormScreen(
         }
     }
 
-    // ALL 40 UNIVERSITIES DIALOG
+    // ALL UNIVERSITIES DIALOG
     if (showAllUniversitiesDialog) {
-        val filtered40 = ALL_40_UNIVERSITIES.filter {
+        val filteredList = availableUniversities.filter {
             it.name.contains(universitySearchQuery, ignoreCase = true) ||
                     it.city.contains(universitySearchQuery, ignoreCase = true)
         }
@@ -730,7 +817,7 @@ fun AdmissionFormScreen(
             title = {
                 Column {
                     Text(
-                        text = "Select Medical University (40)",
+                        text = "Select Medical University (${availableUniversities.size})",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = Navy800
@@ -760,8 +847,8 @@ fun AdmissionFormScreen(
                         .height(300.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(filtered40.size) { index ->
-                        val uni = filtered40[index]
+                    items(filteredList.size) { index ->
+                        val uni = filteredList[index]
                         val isSelected = formData.selectedUniversityId == uni.id
 
                         Surface(

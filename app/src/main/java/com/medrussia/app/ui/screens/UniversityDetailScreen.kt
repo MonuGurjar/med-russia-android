@@ -32,6 +32,7 @@ import coil.compose.AsyncImage
 import com.medrussia.app.data.model.UniversityDto
 import com.medrussia.app.ui.theme.*
 import com.medrussia.app.ui.viewmodel.UniversityViewModel
+import kotlinx.coroutines.launch
 
 /**
  * SCREEN 10 — UNIVERSITY DETAIL SCREEN
@@ -48,7 +49,13 @@ fun UniversityDetailScreen(
     onNavigateToCalculator: () -> Unit = {},
     onApplyClick: (UniversityDto) -> Unit = {}
 ) {
-    val university = viewModel.getUniversityById(universityId)
+    var university by remember(universityId) {
+        mutableStateOf(
+            viewModel.getUniversityById(universityId)
+                ?: UniversityDto(id = universityId, name = "Medical University", city = "Russia")
+        )
+    }
+    var isLoadingDetail by remember { mutableStateOf(false) }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -66,6 +73,22 @@ fun UniversityDetailScreen(
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("Overview", "Fees & Budget", "Hostel & Mess", "Eligibility")
     var isFavorite by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(universityId) {
+        isLoadingDetail = true
+        val detailResult = viewModel.getUniversityDetails(universityId)
+        if (detailResult.isSuccess) {
+            university = detailResult.getOrThrow()
+        }
+        isLoadingDetail = false
+
+        val shortlistsResult = com.medrussia.app.data.repository.UniversityRepository().getShortlistedUniversities()
+        if (shortlistsResult.isSuccess) {
+            val shortlists = shortlistsResult.getOrThrow()
+            isFavorite = shortlists.any { it.id == universityId || it.code?.equals(universityId, ignoreCase = true) == true }
+        }
+    }
 
     val scrollState = rememberScrollState()
 
@@ -213,7 +236,22 @@ fun UniversityDetailScreen(
                                 .size(38.dp)
                                 .clip(CircleShape)
                                 .background(SurfaceWhite.copy(alpha = 0.9f))
-                                .clickable { isFavorite = !isFavorite },
+                                .clickable {
+                                    coroutineScope.launch {
+                                        val uniRepo = com.medrussia.app.data.repository.UniversityRepository()
+                                        if (isFavorite) {
+                                            val res = uniRepo.removeShortlist(universityId)
+                                            if (res.isSuccess) {
+                                                isFavorite = false
+                                            }
+                                        } else {
+                                            val res = uniRepo.addShortlist(universityId)
+                                            if (res.isSuccess) {
+                                                isFavorite = true
+                                            }
+                                        }
+                                    }
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
